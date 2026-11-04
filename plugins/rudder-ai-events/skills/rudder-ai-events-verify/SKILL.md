@@ -36,8 +36,8 @@ The checker (`check`, `what-changes`), the recorders and both schemas ship with 
    - **Spec coverage:** read the code for each planned surface and check every spec event that fits something the app already does is sent or listed as a known limit (checklist row `Spec coverage`). Parity with legacy events does not show this: most gaps were never in legacy.
 7. **Fix and repeat.** A failure in app wiring goes back to `rudder-ai-events-instrument`; a wrong plan assumption goes back to `rudder-ai-events-setup` (plan `status` back to `draft`). A gap that matches a known limit in the plan is reported, not fixed.
 8. **Regenerate `## What changes`.** After the first PASS, run the checker's `what-changes` on the switch-off and switch-on captures (section 5) and complete the six parts. .NET: after structural checks pass, compare those captures directly; schema remains not verified. Output it as a block ready for the PR body; update the plan's section only where the capture contradicts it.
-9. **Report.**
-10. **Before a legacy turn-off,** compare with production (`references/verification.md`, section 7): parity and coverage, broken down by `feature` and surface.
+9. **After deploy, compare with production.** Before a legacy turn-off, check parity and spec coverage broken down by `feature` and surface (section 7). Audit warehouse fill rates per surface (`server_name` for MCP; source/endpoint for chat): identity (`user_id`, `account_id`), client (`client_name`, `client_version`), session (`mcp_session_id`, `call_index`, `trace_id`), `server_version`, the `error_type` mix and `request_context` (`intent`, `user_sentiment`). Compare side by side with legacy fields for the same calls, including workspace IDs from tool arguments (section 9). Schema validation misses absent optional fields. Never state field coverage from SDK docs; query the warehouse. No production access or deployment yet: report the audit as not verified, with the follow-up ticket.
+10. **Report.**
 
 ## Report
 
