@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`rudder-mcp`.** Add a plugin README (contents, install, data handling) for
   directory submissions.
+
 - **`rudder-ai-events` 0.0.9** — added production fill-rate audits against legacy
   calls, stateless MCP per-call account and client-info planning, follow-up
   tickets for accepted trade-offs, tool-result error classification and
