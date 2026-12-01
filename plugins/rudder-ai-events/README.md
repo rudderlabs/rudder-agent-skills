@@ -15,7 +15,7 @@ Skills for adding RudderStack AI events to an existing app with the Node.js, Pyt
 /plugin install rudder-ai-events@rudder-agent-skills
 ```
 
-To pick single skills instead, or to use another agent such as Cursor, use the Skills CLI: `npx skills add rudderlabs/rudder-agent-skills --skill <skill-name>`.
+To pick single skills instead, or to use another agent such as Grok Build, use the Skills CLI: `npx skills add rudderlabs/rudder-agent-skills --skill <skill-name>`.
 
 ## Data handling
 
