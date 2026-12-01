@@ -114,6 +114,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Docs links.** The `rudder-ai-events-setup` skill and the README pointed at
+  `/docs/dev-tools/rudder-cli/` and `/docs/features/ruddertyper/`, which answered 404.
+  They now link to `/docs/rudder-cli/` and `/docs/rudder-cli/ruddertyper-v2/`.
+
 - **`rudder-cli` / `rudder-cli-setup`, `rudder-typer-workflow`; `docs/installation.md`;
   `examples/typer-workflow`.** The rudder-cli install instructions now point at
   files that exist. rudder-cli-setup named raw binaries such as
