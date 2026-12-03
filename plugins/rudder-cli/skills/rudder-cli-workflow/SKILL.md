@@ -35,7 +35,7 @@ rudder-cli workspace info --json
 
 - **Agents and people:** run `rudder-cli auth login`. It prints a confirmation code and opens the browser, where the user signs in, picks a workspace, types the code and clicks Authorize. The token goes to the OS keychain. With no browser, run `rudder-cli auth login --no-browser`, give the user the printed URL and code, and wait. Never ask the user to paste a token into the chat. `rudder-cli-setup` has the steps.
 - **CI and hosts with no keychain or browser:** use `RUDDERSTACK_ACCESS_TOKEN`, or `rudder-cli auth login --with-token` with the token on stdin.
-- **Browser sign-in is experimental.** If `rudder-cli auth login` prompts for a token or fails with `access token is empty`, the feature is not enabled. Use the CI path above, and have the user create a Read-Write token under Settings → Access Tokens and export it in the shell that starts the agent.
+- **Browser sign-in is experimental.** If `rudder-cli auth login` prompts for a token or fails with `access token is empty`, it is not enabled. Use the CI path, with a Read-Write token the user creates under Settings → Access Tokens and exports in the shell that starts the agent.
 
 ### Authentication Commands Reference
 
