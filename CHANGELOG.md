@@ -26,6 +26,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-cli` 0.0.6, `rudder-core` 0.0.14, `rudder-mcp` 0.0.5; `docs/installation.md`, `templates/AGENTS.md`.**
+  Sign in rudder-cli with the browser flow of `rudder-cli auth login` (CFD-107).
+  The skills tell an agent to run the command itself. It prints a confirmation code and
+  opens the browser, where the user picks a workspace, types the code and clicks
+  Authorize, and the token goes to the OS keychain. With no browser, the agent runs
+  `--no-browser` and gives the user the URL and the code. `RUDDERSTACK_ACCESS_TOKEN` and
+  `--with-token` stay as the fallback for CI and for hosts with no keychain or browser.
+  No skill asks the user to paste a token into the chat. Browser sign-in is experimental
+  and needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_BROWSER_LOGIN=true`;
+  the skills fall back to the token path when `auth login` does not start the flow.
+  The text matches the Get started card, where every agent tab starts with
+  `rudder-cli auth login`.
+
 - **`rudder-core`, `rudder-mcp`.** Send feedback at a blockage. `rudder-setup`,
   `rudder-destination-debugging`, `rudder-instrumentation-debugging` and
   `rudder-mcp-workflow` now call the MCP server's `submit_feedback` tool once when the

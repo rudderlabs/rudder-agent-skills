@@ -175,7 +175,7 @@ Workflow:
        before the dry run
 ```
 
-In this workflow and the Instrumentation Verification Workflow above, the MCP target and the CLI target are separate. `rudder-cli apply` writes to the workspace of the CLI's token, whatever workspace the MCP calls use. Its dry run names that workspace only from rudder-cli 0.28.0, on a first line `Workspace: <name> (<id>)`. Before each dry run, compare the `workspaceID` from `rudder-cli workspace info --json` with the target workspace's ID, and stop if they differ. Changing the CLI's workspace means restarting the agent: the user exports that workspace's token as `RUDDERSTACK_ACCESS_TOKEN` and starts the agent again from that shell.
+In this workflow and the Instrumentation Verification Workflow above, the MCP target and the CLI target are separate. `rudder-cli apply` writes to the workspace of the CLI's token, whatever workspace the MCP calls use. Its dry run names that workspace only from rudder-cli 0.28.0, on a first line `Workspace: <name> (<id>)`. Before each dry run, compare the `workspaceID` from `rudder-cli workspace info --json` with the target workspace's ID, and stop if they differ. Changing the CLI's workspace means signing in again with `rudder-cli auth login` and picking that workspace in the browser. If `RUDDERSTACK_ACCESS_TOKEN` is set, it wins over the saved login: the user exports the other workspace's token and starts the agent again from that shell.
 
 **Why two workspaces:**
 - **Safe iteration** — test tracking-plan changes without affecting production

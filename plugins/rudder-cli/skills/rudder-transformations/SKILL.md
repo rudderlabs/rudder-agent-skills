@@ -19,7 +19,7 @@ digraph transformations_workflow {
     rankdir=TB;
     "rudder-cli workspace info --json" [shape=box];
     "Authenticated?" [shape=diamond];
-    "User exports RUDDERSTACK_ACCESS_TOKEN" [shape=box];
+    "rudder-cli auth login" [shape=box];
     "Edit YAML / JS / fixtures" [shape=box];
     "rudder-cli validate -l ./" [shape=box];
     "Validation errors?" [shape=diamond];
@@ -34,8 +34,8 @@ digraph transformations_workflow {
     "Done" [shape=doublecircle];
 
     "rudder-cli workspace info --json" -> "Authenticated?";
-    "Authenticated?" -> "User exports RUDDERSTACK_ACCESS_TOKEN" [label="no"];
-    "User exports RUDDERSTACK_ACCESS_TOKEN" -> "rudder-cli workspace info --json";
+    "Authenticated?" -> "rudder-cli auth login" [label="no"];
+    "rudder-cli auth login" -> "rudder-cli workspace info --json";
     "Authenticated?" -> "Edit YAML / JS / fixtures" [label="yes"];
     "Edit YAML / JS / fixtures" -> "rudder-cli validate -l ./";
     "rudder-cli validate -l ./" -> "Validation errors?";
@@ -55,7 +55,7 @@ digraph transformations_workflow {
 ```
 
 **Steps:**
-1. **Verify auth.** `rudder-cli workspace info --json`. If it fails, an agent asks the user to export `RUDDERSTACK_ACCESS_TOKEN` in the shell that starts the agent and restart it; it does not run `rudder-cli auth login` (a terminal prompt) and never asks the user to paste a token into the chat. A person at a terminal can run `rudder-cli auth login`. See `rudder-cli-setup`.
+1. **Verify auth.** `rudder-cli workspace info --json`. If it fails, run `rudder-cli auth login`, which opens the browser for the user to approve a workspace. With no browser, use `--no-browser` and give the user the URL and code. Never ask the user to paste a token into the chat. In CI, use `RUDDERSTACK_ACCESS_TOKEN`. See `rudder-cli-setup`.
 2. **Validate.** `rudder-cli validate -l ./` catches YAML schema errors, missing files, camelCase `import_name` violations.
 3. **Test locally.** `rudder-cli transformations test --all -l ./` runs each transformation against its `tests/input/*.json` fixtures and diffs against `tests/output/*.json`. Use `--modified` for faster iteration or pass a specific transformation id.
 4. **Dry run.** `rudder-cli apply --dry-run -l ./` shows the diff that would be applied. Check for unexpected deletions.
@@ -375,7 +375,7 @@ All published atomically - no partial updates.
 ## Credential Security
 
 - **Never hardcode API keys in transformation code** - use workspace credentials/secrets instead
-- **Store workspace tokens in environment variables** - rudder-cli reads `RUDDERSTACK_ACCESS_TOKEN`; never commit it to git or ask the user to paste it into the chat
+- **Keep workspace tokens out of files and chat** - browser sign-in keeps the token in the keychain; in CI rudder-cli reads `RUDDERSTACK_ACCESS_TOKEN`. Never commit it to git or ask the user to paste it into the chat
 - **Add `.env` to `.gitignore`** - if using dotenv files for local development
 - **Use CI/CD secrets** - for automated deployments, use repository secrets
 - **Reference secrets via workspace credentials** - transformation code can access configured secrets securely

@@ -37,7 +37,7 @@ This app sends analytics events to RudderStack. After you change code that sends
 
 ## Data handling
 
-The plugin ships skills and one MCP connection to mcp.rudderstack.com. It stores no data and sends nothing anywhere else itself. The MCP connection uses your RudderStack browser sign-in, so it only sees what your account is allowed to see. Other workflows in these skills use tools you configure yourself, such as `rudder-cli` with its own access token, and those follow the credentials you give them.
+The plugin ships skills and one MCP connection to mcp.rudderstack.com. It stores no data and sends nothing anywhere else itself. The MCP connection uses your RudderStack browser sign-in, so it only sees what your account is allowed to see. Other workflows in these skills use tools you configure yourself, such as `rudder-cli` with its own token (stored in your OS keychain after `rudder-cli auth login`), and those follow the credentials you give them.
 
 ## Links
 

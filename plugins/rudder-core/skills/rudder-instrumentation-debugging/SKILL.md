@@ -300,8 +300,8 @@ rudder-cli apply --dry-run -l ./
 # Check workspace connection
 rudder-cli workspace info --json
 
-# Re-authenticate if needed (a person at a terminal; agents use
-# RUDDERSTACK_ACCESS_TOKEN and never ask for the token in chat)
+# Sign in again if needed. An agent runs it (--no-browser with no browser)
+# and gives the user the URL and code. Never ask for a token in chat
 rudder-cli auth login
 
 # Show detailed validation

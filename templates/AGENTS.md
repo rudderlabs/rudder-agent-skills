@@ -24,9 +24,11 @@ rudder-cli workspace info      # who am I, and which workspace am I pointed at
 Never run `apply` without confirming the workspace first. The CLI targets one
 workspace at a time and the wrong one is not obvious from the diff.
 
-If it errors, the user needs to authenticate — `rudder-cli auth login` prompts
-for an access token from Settings → Access Tokens. Do not attempt to supply a
-token yourself.
+If it errors, run `rudder-cli auth login`. It prints a confirmation code and a
+URL. The user opens the URL, signs in, picks the workspace, types the code and
+clicks Authorize. With no browser, run `rudder-cli auth login --no-browser` and
+give the user the URL and code. In CI, use `RUDDERSTACK_ACCESS_TOKEN`. Never ask
+the user to paste a token into the chat, and never supply one yourself.
 
 ## The loop
 
