@@ -53,9 +53,8 @@ rudder-cli workspace info --json
 
 - **Never log or echo access tokens** - sign in with `rudder-cli auth login`, or use the `RUDDERSTACK_ACCESS_TOKEN` environment variable in CI
 - **Never ask the user to paste a token into the chat** - any token in a transcript has to be treated as compromised
-- **Store tokens in environment variables** - never hardcode in scripts or commit to git
+- **Store tokens in environment variables** - never hardcode in scripts or commit to git, and add `.env` to `.gitignore`
 - **Keep secrets out of specs** - write `{{ .NAME }}` references and supply values from a git-ignored var file (see [Variables and secrets](#variables-and-secrets))
-- **Add `.env` to `.gitignore`** - if using dotenv files for local development
 - **Use CI/CD secrets** - for GitHub Actions, use repository secrets for `RUDDERSTACK_ACCESS_TOKEN`
 - **Rotate tokens regularly** - regenerate access tokens in RudderStack dashboard periodically
 
