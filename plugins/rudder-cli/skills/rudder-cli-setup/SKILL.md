@@ -115,11 +115,11 @@ The browser has to be on the same machine as rudder-cli, because the sign-in pag
 
 1. Run `rudder-cli workspace info --json`. If it succeeds, check that `workspaceID` is the workspace the user means, and stop.
 2. Start `rudder-cli auth login` once, as a background command whose output you can read while it runs. It prints the code once and then waits up to 5 minutes. If your tool shows output only when the command ends, or stops background commands when the call returns, ask the user to run `rudder-cli auth login` in their own terminal instead and tell you when it is done.
-3. Read the output. If there is no `Confirmation code:` line, or the command ends with a read error, this rudder-cli or this user has no browser sign-in. Stop it and use the fallback.
-4. Give the user the code in chat, and the URL if the line `Could not open a browser` appears. Ask them to sign in, pick the workspace, type the code and click Authorize. Do not start a second login while the first waits, because each run has its own code. To print the URL without opening a browser, add `--no-browser`. The URL still has to be opened on this machine.
+3. Read the output. If there is no `Confirmation code:` line, or the command ends with a read error, stop it and run `rudder-cli --version`. Below 2.0.0, which added browser sign-in, offer to install the latest release. Offer it and do not run it, because 2.0.0 has a breaking data-catalog change. Use the fallback only if the user declines.
+4. Give the user the code and the URL in chat. The URL always prints. rudder-cli opens no browser on a Linux host with no display, and it can fail to open one without saying so, so the user may have a code and no page. Ask them to sign in, pick the workspace, type the code and click Authorize. Do not start a second login while the first waits, because each run has its own code.
 5. Wait for `Signed in to workspace "<name>"`, then run `rudder-cli workspace info --json` and confirm the workspace.
 
-**Fallback: a token in the environment.** Use it in CI, on a host with no keychain or no browser at all, over SSH or in a remote session, or when browser sign-in is not available. A person creates the token in the RudderStack dashboard under **Settings → Access Tokens** with Read-Write access. Never ask the user to paste it into the chat, because any token in a transcript has to be treated as compromised. Ask the user to run one of these in their own terminal, then restart the agent from that shell:
+**Fallback: a token in the environment.** Use it in CI, on a host with no keychain or no browser at all, over SSH or in a remote session, or when browser sign-in is not available. A person creates the token in the RudderStack dashboard under **Settings → Access Tokens** with Read-Write access. Never ask the user to paste it into the chat, because any token in a transcript has to be treated as compromised. Ask the user to run one of these in their own terminal. Only the export needs the agent restarted from that shell, because `--with-token` writes the config file:
 
 ```bash
 # Export it for the shell that starts the agent. read -s keeps the token
@@ -127,11 +127,12 @@ The browser has to be on the same machine as rudder-cli, because the sign-in pag
 read -rs RUDDERSTACK_ACCESS_TOKEN && export RUDDERSTACK_ACCESS_TOKEN
 
 # Or, with rudder-cli 2.0.0 or later, save it to the config file without
-# the keychain. The token comes from a secret store, never from the chat.
-printf '%s' "$TOKEN" | rudder-cli auth login --with-token
+# the keychain. In a terminal it asks for the token without echoing it. In
+# CI, pipe it from a secret store: printf '%s' "$TOKEN" | rudder-cli auth login --with-token
+rudder-cli auth login --with-token
 ```
 
-Older rudder-cli versions prompt for a token on `auth login` and read stdin otherwise, so an agent gets a read error and no confirmation code. Use the fallback then.
+rudder-cli versions below 2.0.0 prompt for a token on `auth login` and read stdin otherwise, so an agent gets a read error and no confirmation code. Offer the upgrade first, as step 3 says.
 
 ### Verify Authentication
 
@@ -165,8 +166,8 @@ Expected output:
 | Issue | Solution |
 |-------|----------|
 | `command not found` after install | `~/.local/bin` is not on PATH. Run `"$HOME/.local/bin/rudder-cli"` for the rest of the session, and show the `export PATH` line from Step 2 in the closing summary |
-| `unauthorized` error | Run `rudder-cli auth login` again (Sign in). If `RUDDERSTACK_ACCESS_TOKEN` is set, check that it holds a valid token in the shell that started the agent, because it wins over the saved login |
-| Wrong workspace | A token is tied to one workspace. Run `rudder-cli auth login` and pick the right workspace. If `RUDDERSTACK_ACCESS_TOKEN` is set, it overrides the token that `auth login` saved |
+| `unauthorized` error | Check `RUDDERSTACK_ACCESS_TOKEN` first. If it is set in the shell that started the agent, it wins over the saved login, so a new `auth login` changes nothing: the user replaces or unsets it. Otherwise run `rudder-cli auth login` again (Sign in) |
+| Wrong workspace | A token is tied to one workspace. If `RUDDERSTACK_ACCESS_TOKEN` is set, it overrides the token that `auth login` saved, so the user replaces or unsets it. Otherwise run `rudder-cli auth login` and pick the right workspace |
 | Download fails | A 404 for `install.sh` right after a release means its files are still uploading; wait a minute and run the command again, up to 10 times (Step 2). Otherwise check the network |
 | `rudder-cli install: cannot write to ...` | Inside an agent's sandbox, ask the user to run the command outside it (Step 2). Never set `RUDDER_CLI_INSTALL_DIR` to a folder inside the project |
 | `checksum mismatch` | The script installs nothing. Run the command again once; if it fails the same way, stop and tell the user |

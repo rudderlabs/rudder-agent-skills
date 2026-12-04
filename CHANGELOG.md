@@ -27,17 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **`rudder-cli` 0.0.6, `rudder-core` 0.0.14, `rudder-mcp` 0.0.5; `docs/installation.md`, `templates/AGENTS.md`.**
-  Sign in rudder-cli with the browser flow of `rudder-cli auth login` (CFD-107).
-  The skills tell an agent to run the command itself. It prints a confirmation code and
-  opens the browser, where the user picks a workspace, types the code and clicks
-  Authorize, and the token goes to the OS keychain. With no browser, the agent runs
-  `--no-browser` and gives the user the URL and the code. `RUDDERSTACK_ACCESS_TOKEN` and
-  `--with-token` stay as the fallback for CI and for hosts with no keychain or browser.
-  No skill asks the user to paste a token into the chat. Browser sign-in needs rudder-cli
-  2.0.0 or later and no flags; the skills fall back to the token path when `auth login` prints no confirmation code, and
-  for SSH, containers and remote sessions, where the browser cannot reach rudder-cli.
-  `rudder-setup` signs in itself, after it installs rudder-cli when missing, so the Get
-  started prompt does not need a login step.
+  Sign in rudder-cli with the browser flow of `rudder-cli auth login`, which needs rudder-cli 2.0.0 or later (CFD-107).
+  An agent runs it and shows the user the code and URL. `RUDDERSTACK_ACCESS_TOKEN` stays the fallback for CI, SSH and containers.
 
 - **`rudder-core`, `rudder-mcp`.** Send feedback at a blockage. `rudder-setup`,
   `rudder-destination-debugging`, `rudder-instrumentation-debugging` and

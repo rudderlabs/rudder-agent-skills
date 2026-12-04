@@ -221,7 +221,7 @@ workspaces/
 ### Switch Workspaces
 
 ```bash
-# Sign in again and pick the other workspace in the browser. If
+# Sign in again as rudder-cli-setup says and pick the other workspace. If
 # RUDDERSTACK_ACCESS_TOKEN is set, it wins: unset it first.
 rudder-cli auth login
 
