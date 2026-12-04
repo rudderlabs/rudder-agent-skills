@@ -92,7 +92,7 @@ Two headers are required:
 rudder-cli workspace info --json
 ```
 
-Use the `workspaceID` field. If the command fails, sign in first with `rudder-cli-setup`. For the `/bearer-auth-mcp` route this skill sets up, export a token in `RUDDERSTACK_ACCESS_TOKEN` too, because a browser sign-in keeps its token in the keychain, where the MCP header cannot read it. Never ask the user to paste a token into the chat.
+The `/bearer-auth-mcp` route this skill sets up is for sessions with no browser, so the header needs a token in `RUDDERSTACK_ACCESS_TOKEN`: a browser sign-in keeps its token in the keychain, where the MCP header cannot read it. Ask the user to export that token first, as `rudder-cli-setup` describes. Then run the command above. It reads the workspace the exported token belongs to, because the variable wins over any saved sign-in, so the `X-Workspace-ID` header and the token agree. Use the `workspaceID` field. Never ask the user to paste a token into the chat.
 
 ### 2. Add the server to the project
 

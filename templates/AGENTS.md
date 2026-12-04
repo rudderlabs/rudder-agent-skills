@@ -31,6 +31,9 @@ the workspace, types the code and clicks Authorize. If your tool cannot read the
 output while the command runs, or stops background commands when the call
 returns, ask the user to run it in their own terminal. If no code is printed,
 check `rudder-cli --version`: below 2.0.0, offer to install the latest release.
+On 2.0.0 or later the error `starting callback listener` means rudder-cli could
+not bind `127.0.0.1`, for example in a sandbox: show the user that error and ask
+them to run `rudder-cli auth login` in their own terminal.
 Over SSH, in a container, or if the user declines the upgrade, ask them to export
 a token from Settings → Access Tokens as `RUDDERSTACK_ACCESS_TOKEN` and restart
 you.
