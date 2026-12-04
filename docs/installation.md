@@ -22,9 +22,9 @@ Run `rudder-cli auth login`. It prints a confirmation code such as `K7QM-3XPD` a
 
 `rudder-cli auth login --no-browser` prints the URL without opening a browser, and you open it on the same machine. A browser on another machine cannot finish the sign-in, so use a token over SSH or in a container. `rudder-cli auth logout` removes the token and tries to revoke it.
 
-Browser sign-in is experimental and off by default. It needs rudder-cli 1.5.0 or later and `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_BROWSER_LOGIN=true` in your environment. Without them, `rudder-cli auth login` prompts for a token instead.
+Browser sign-in is experimental and off by default. It needs rudder-cli 2.0.0 or later and `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_BROWSER_LOGIN=true` in your environment. Without them, `rudder-cli auth login` prompts for a token instead.
 
-For CI, or a host with no keychain or browser, create a token under **Settings → Access Tokens** with Read-Write access, then export it as `RUDDERSTACK_ACCESS_TOKEN`, or with rudder-cli 1.5.0 or later run `printf '%s' "$TOKEN" | rudder-cli auth login --with-token`. Take the token from a secret store, and never paste it into an agent chat.
+For CI, or a host with no keychain or browser, create a token under **Settings → Access Tokens** with Read-Write access, then export it as `RUDDERSTACK_ACCESS_TOKEN`, or with rudder-cli 2.0.0 or later run `printf '%s' "$TOKEN" | rudder-cli auth login --with-token`. Take the token from a secret store, and never paste it into an agent chat.
 
 Verify authentication:
 
