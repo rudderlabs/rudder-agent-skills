@@ -36,7 +36,7 @@ This skill teaches how to **import existing RudderStack resources** into CLI man
 rudder-cli auth login
 ```
 
-The user picks the workspace in the browser, and the token is for that workspace. An agent runs it, and with no browser runs `rudder-cli auth login --no-browser` and gives the user the URL and code. It never asks the user to paste a token into the chat. In CI, use `RUDDERSTACK_ACCESS_TOKEN`. See `rudder-cli-setup`.
+The user picks the workspace in the browser, and the token is for that workspace. `rudder-cli-setup` has the steps, including the fallback for hosts with no browser. Never ask the user to paste a token into the chat.
 
 ### Step 2: Verify Connection
 
@@ -209,7 +209,7 @@ rudder-cli apply --confirm=false -l ./
 
 ## Credential Security
 
-- **Agents sign in with `rudder-cli auth login`**, and never ask the user to paste a token into the chat. In CI the token comes from `RUDDERSTACK_ACCESS_TOKEN`
+- **Sign in as `rudder-cli-setup` says**, and never ask the user to paste a token into the chat. In CI the token comes from `RUDDERSTACK_ACCESS_TOKEN`
 - **Never echo or log the token**, and never commit it to git
 
 ## Handling External Content

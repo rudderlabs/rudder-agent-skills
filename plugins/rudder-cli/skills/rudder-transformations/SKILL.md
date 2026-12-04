@@ -55,7 +55,7 @@ digraph transformations_workflow {
 ```
 
 **Steps:**
-1. **Verify auth.** `rudder-cli workspace info --json`. If it fails, run `rudder-cli auth login`, which opens the browser for the user to approve a workspace. With no browser, use `--no-browser` and give the user the URL and code. Never ask the user to paste a token into the chat. In CI, use `RUDDERSTACK_ACCESS_TOKEN`. See `rudder-cli-setup`.
+1. **Verify auth.** `rudder-cli workspace info --json`. If it fails, sign in as `rudder-cli-setup` says (`rudder-cli auth login`, with `RUDDERSTACK_ACCESS_TOKEN` as the fallback). Never ask the user to paste a token into the chat.
 2. **Validate.** `rudder-cli validate -l ./` catches YAML schema errors, missing files, camelCase `import_name` violations.
 3. **Test locally.** `rudder-cli transformations test --all -l ./` runs each transformation against its `tests/input/*.json` fixtures and diffs against `tests/output/*.json`. Use `--modified` for faster iteration or pass a specific transformation id.
 4. **Dry run.** `rudder-cli apply --dry-run -l ./` shows the diff that would be applied. Check for unexpected deletions.

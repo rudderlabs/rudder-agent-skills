@@ -20,11 +20,11 @@ If `~/.local/bin` is not on your `PATH`, add `export PATH="$HOME/.local/bin:$PAT
 
 Run `rudder-cli auth login`. It prints a confirmation code such as `K7QM-3XPD` and opens your browser. Sign in, pick a workspace, type the code and click Authorize. rudder-cli stores a personal access token for that workspace in your OS keychain. Your agent can run the command for you. The token never goes through the chat.
 
-On a machine with no browser, run `rudder-cli auth login --no-browser`. It prints the URL, and you open it on any device and type the same code. `rudder-cli auth logout` removes the token and revokes it.
+`rudder-cli auth login --no-browser` prints the URL without opening a browser, and you open it on the same machine. A browser on another machine cannot finish the sign-in, so use a token over SSH or in a container. `rudder-cli auth logout` removes the token and tries to revoke it.
 
-Browser sign-in is experimental and off by default. It needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_BROWSER_LOGIN=true` in your environment. Without them, `rudder-cli auth login` prompts for a token instead.
+Browser sign-in is experimental, off by default and not in rudder-cli v1.4.0. It needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_BROWSER_LOGIN=true` in your environment. Without them, `rudder-cli auth login` prompts for a token instead.
 
-For CI, or a host with no keychain or browser, create a token under **Settings → Access Tokens** with Read-Write access, then either export it as `RUDDERSTACK_ACCESS_TOKEN` or run `printf '%s' "$TOKEN" | rudder-cli auth login --with-token`. Take the token from a secret store, and never paste it into an agent chat.
+For CI, or a host with no keychain or browser, create a token under **Settings → Access Tokens** with Read-Write access, then export it as `RUDDERSTACK_ACCESS_TOKEN`, or in a release that has `--with-token` run `printf '%s' "$TOKEN" | rudder-cli auth login --with-token`. Take the token from a secret store, and never paste it into an agent chat.
 
 Verify authentication:
 
