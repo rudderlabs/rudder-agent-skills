@@ -393,9 +393,9 @@ Query: SELECT * FROM transformations WHERE event = 'Transformation Created' LIMI
 ### Apply to Production
 
 ```bash
-# After verification, switch the CLI to the prod workspace. An agent
-# asks the user to export that workspace's RUDDERSTACK_ACCESS_TOKEN
-# and restart it. Check that workspaceID is prod, then apply
+# After verification, switch the CLI to the prod workspace: sign in as the
+# "rudder-cli sign-in" bullet in the rudder-setup skill says, and pick prod
+# Check that workspaceID is prod, then apply
 rudder-cli workspace info --json
 rudder-cli apply -l ./
 ```

@@ -221,9 +221,8 @@ workspaces/
 ### Switch Workspaces
 
 ```bash
-# Login to different workspace (a person at a terminal; an agent
-# needs the user to export that workspace's RUDDERSTACK_ACCESS_TOKEN
-# and restart the agent from that shell)
+# Sign in again as rudder-cli-setup says and pick the other workspace. If
+# RUDDERSTACK_ACCESS_TOKEN is set, it wins: unset it first.
 rudder-cli auth login
 
 # Verify current workspace

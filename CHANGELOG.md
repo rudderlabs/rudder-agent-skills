@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-cli` 0.0.6, `rudder-core` 0.0.14, `rudder-mcp` 0.0.5; `docs/installation.md`, `templates/AGENTS.md`.**
+  Sign in rudder-cli with the browser flow of `rudder-cli auth login`, which needs rudder-cli 2.0.0 or later (CFD-107).
+  An agent runs it and shows the user the code and URL. `RUDDERSTACK_ACCESS_TOKEN` stays the fallback for CI, SSH and containers.
+
 - **`rudder-core`, `rudder-mcp`.** Send feedback at a blockage. `rudder-setup`,
   `rudder-destination-debugging`, `rudder-instrumentation-debugging` and
   `rudder-mcp-workflow` now call the MCP server's `submit_feedback` tool once when the

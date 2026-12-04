@@ -18,11 +18,13 @@ If `~/.local/bin` is not on your `PATH`, add `export PATH="$HOME/.local/bin:$PAT
 
 ### RudderStack Authentication
 
-Get an access token from your RudderStack dashboard:
+Run `rudder-cli auth login`. It prints a confirmation code such as `K7QM-3XPD` and opens your browser. Sign in, pick a workspace, type the code and click Authorize. rudder-cli stores a personal access token for that workspace in your OS keychain. Your agent can run the command for you. The token never goes through the chat.
 
-1. Go to **Settings → Access Tokens**
-2. Create a new token with appropriate permissions
-3. Run `rudder-cli auth login` and enter your token
+`rudder-cli auth login --no-browser` prints the URL without opening a browser, and you open it on the same machine. A browser on another machine cannot finish the sign-in, so use a token over SSH or in a container. `rudder-cli auth logout` removes the token and tries to revoke it.
+
+Browser sign-in needs rudder-cli 2.0.0 or later. Older versions prompt for a token instead.
+
+For CI, or a host with no keychain or browser, create a token under **Settings → Access Tokens** with Read-Write access, then export it as `RUDDERSTACK_ACCESS_TOKEN`, or with rudder-cli 2.0.0 or later run `printf '%s' "$TOKEN" | rudder-cli auth login --with-token`. Take the token from a secret store, and never paste it into an agent chat.
 
 Verify authentication:
 
@@ -240,6 +242,8 @@ See the [Skills CLI documentation](https://github.com/vercel-labs/skills#support
 
 ### Codex CLI and access tokens
 
+This section applies when you use `RUDDERSTACK_ACCESS_TOKEN`. A browser sign-in with `rudder-cli auth login` stores the token in the keychain and needs no environment override.
+
 `rudder-cli` reads `RUDDERSTACK_ACCESS_TOKEN`, not `RUDDER_ACCESS_TOKEN`. Export it in the terminal that starts Codex, then ask Codex to run `test -n "$RUDDERSTACK_ACCESS_TOKEN"` without printing the value. If the check succeeds, no environment override is needed. If it fails while the variable is set in that terminal, start Codex with a fresh process and shell environment inheritance:
 
 ```bash
@@ -286,7 +290,7 @@ This pre-approves common Rudder CLI commands. Note: Do not commit `settings.loca
 ### Authentication errors
 
 ```bash
-# Re-authenticate
+# Sign in again through the browser
 rudder-cli auth login
 
 # Verify

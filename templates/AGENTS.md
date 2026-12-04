@@ -24,9 +24,20 @@ rudder-cli workspace info      # who am I, and which workspace am I pointed at
 Never run `apply` without confirming the workspace first. The CLI targets one
 workspace at a time and the wrong one is not obvious from the diff.
 
-If it errors, the user needs to authenticate — `rudder-cli auth login` prompts
-for an access token from Settings → Access Tokens. Do not attempt to supply a
-token yourself.
+If it errors, the user needs to sign in. Run `rudder-cli auth login` as a
+background command and give the user the `Confirmation code:` and the URL it
+prints. The browser on this machine usually opens, and the user signs in, picks
+the workspace, types the code and clicks Authorize. If your tool cannot read the
+output while the command runs, or stops background commands when the call
+returns, ask the user to run it in their own terminal. If no code is printed,
+check `rudder-cli --version`: below 2.0.0, offer to install the latest release.
+On 2.0.0 or later the error `starting callback listener` means rudder-cli could
+not bind `127.0.0.1`, for example in a sandbox: show the user that error and ask
+them to run `rudder-cli auth login` in their own terminal.
+Over SSH, in a container, or if the user declines the upgrade, ask them to export
+a token from Settings → Access Tokens as `RUDDERSTACK_ACCESS_TOKEN` and restart
+you.
+Never ask the user to paste a token into the chat, and never supply one yourself.
 
 ## The loop
 

@@ -31,30 +31,26 @@ rudder-cli workspace info --json
 }
 ```
 
-**If NOT authenticated**, the command exits non-zero with an error. rudder-cli reads the token from the `RUDDERSTACK_ACCESS_TOKEN` environment variable, or from the config file that `rudder-cli auth login` writes. When the variable is set, it wins over the config file.
+**If NOT authenticated**, the command exits non-zero with an error. rudder-cli reads the token from the `RUDDERSTACK_ACCESS_TOKEN` environment variable, from the keychain after a browser sign-in, or from the config file. When the variable is set, it wins over both.
 
-- **Agents:** use `RUDDERSTACK_ACCESS_TOKEN`. Do not run `rudder-cli auth login`, which prompts for the token on a terminal, and never ask the user to paste a token into the chat. Ask the user to export the variable in the shell that starts the agent, restart the agent, and re-run `rudder-cli workspace info --json`. `rudder-cli-setup` has the exact command.
-- **People at a terminal:** `rudder-cli auth login` prompts for the token and saves it.
-
-Get a token from Settings → Access Tokens in the RudderStack dashboard.
+Sign in as `rudder-cli-setup` says: browser sign-in with `rudder-cli auth login` (rudder-cli 2.0.0 or later), or `RUDDERSTACK_ACCESS_TOKEN` in CI. Never ask for a token in chat.
 
 ### Authentication Commands Reference
 
 | Command | Purpose |
 |---------|---------|
 | `rudder-cli workspace info --json` | Show current authenticated workspace |
-| `RUDDERSTACK_ACCESS_TOKEN` (env var) | Token for agents and CI; wins over the config file |
-| `rudder-cli auth login` | Save a token interactively (people at a terminal) |
+| `RUDDERSTACK_ACCESS_TOKEN` (env var) | Token for CI and the fallback; wins over the keychain and the config file |
+| `rudder-cli auth login` | Sign in through the browser and store a token in the OS keychain |
 
 **Always verify `workspace info` before `apply`** to ensure you're targeting the correct workspace.
 
 ### Credential Security
 
-- **Never log or echo access tokens** - use `rudder-cli auth login` interactively or the `RUDDERSTACK_ACCESS_TOKEN` environment variable
-- **Never ask the user to paste a token into the chat** - agents read it from `RUDDERSTACK_ACCESS_TOKEN`
-- **Store tokens in environment variables** - never hardcode in scripts or commit to git
+- **Never log or echo access tokens** - sign in with `rudder-cli auth login`, or use the `RUDDERSTACK_ACCESS_TOKEN` environment variable in CI
+- **Never ask the user to paste a token into the chat** - any token in a transcript has to be treated as compromised
+- **Store tokens in environment variables** - never hardcode in scripts or commit to git, and add `.env` to `.gitignore`
 - **Keep secrets out of specs** - write `{{ .NAME }}` references and supply values from a git-ignored var file (see [Variables and secrets](#variables-and-secrets))
-- **Add `.env` to `.gitignore`** - if using dotenv files for local development
 - **Use CI/CD secrets** - for GitHub Actions, use repository secrets for `RUDDERSTACK_ACCESS_TOKEN`
 - **Rotate tokens regularly** - regenerate access tokens in RudderStack dashboard periodically
 
@@ -74,7 +70,7 @@ digraph workflow {
     rankdir=TB;
     "rudder-cli workspace info --json" [shape=box];
     "Authenticated?" [shape=diamond];
-    "User exports RUDDERSTACK_ACCESS_TOKEN" [shape=box];
+    "rudder-cli auth login" [shape=box];
     "Edit YAML/Code" [shape=box];
     "rudder-cli validate" [shape=box];
     "Validation errors?" [shape=diamond];
@@ -86,8 +82,8 @@ digraph workflow {
     "Done" [shape=doublecircle];
 
     "rudder-cli workspace info --json" -> "Authenticated?";
-    "Authenticated?" -> "User exports RUDDERSTACK_ACCESS_TOKEN" [label="no"];
-    "User exports RUDDERSTACK_ACCESS_TOKEN" -> "rudder-cli workspace info --json";
+    "Authenticated?" -> "rudder-cli auth login" [label="no"];
+    "rudder-cli auth login" -> "rudder-cli workspace info --json";
     "Authenticated?" -> "Edit YAML/Code" [label="yes"];
     "Edit YAML/Code" -> "rudder-cli validate";
     "rudder-cli validate" -> "Validation errors?";
@@ -146,7 +142,7 @@ rudder-cli workspace accounts list --type snowflake --json
 
 **This is the authoritative way to discover account IDs** — including accounts created through the Data Graph UI or a warehouse connection, which are *not* discoverable via `rudder-mcp` (the MCP only surfaces accounts reachable through a rETL source or destination). When working without a rETL source yet (e.g. building a workspace from scratch), `rudder-cli workspace accounts list` is the fallback the agent must use.
 
-**`-c <path>` selects the config (workspace + token).** Pass it explicitly if you maintain per-environment configs (e.g. `~/.rudder/dev.config.json`, `~/.rudder/prod.config.json`); without it, rudder-cli uses the default config that `rudder-cli auth login` last wrote. A set `RUDDERSTACK_ACCESS_TOKEN` overrides the token in any config file, so `-c` does not change the workspace while the variable is set. Verify the target with `rudder-cli workspace info --json -c <path>` before `apply`.
+**`-c <path>` selects the config (workspace).** A browser-login token is stored in the keychain per API host, so signing in under `prod.config.json` also points `dev.config.json` at that token. Per-environment configs for one host need a token each, saved with `rudder-cli auth login --with-token -c <path>` (rudder-cli 2.0.0 or later). Pass `-c` explicitly if you maintain per-environment configs (e.g. `~/.rudder/dev.config.json`, `~/.rudder/prod.config.json`); without it, rudder-cli uses the default config that `rudder-cli auth login` last wrote. A set `RUDDERSTACK_ACCESS_TOKEN` overrides the token in any config file, so `-c` does not change the workspace while the variable is set. Verify the target with `rudder-cli workspace info --json -c <path>` before `apply`.
 
 ## Variables and secrets
 
@@ -389,8 +385,8 @@ done
 
 | Symptom | Check | Fix |
 |---------|-------|-----|
-| "unauthorized" or "401" error | Not authenticated | Agents: ask the user to export `RUDDERSTACK_ACCESS_TOKEN` and restart the agent. People: run `rudder-cli auth login` |
-| "workspace info" shows wrong workspace | Authenticated to wrong workspace | Use a token from the correct workspace. A set `RUDDERSTACK_ACCESS_TOKEN` wins over `auth login` and `-c` |
+| "unauthorized" or "401" error | Not authenticated | Run `rudder-cli auth login` (see `rudder-cli-setup`). In CI, check `RUDDERSTACK_ACCESS_TOKEN` |
+| "workspace info" shows wrong workspace | Authenticated to wrong workspace | Run `rudder-cli auth login` and pick the right workspace, or use a token from it. A set `RUDDERSTACK_ACCESS_TOKEN` wins over `auth login` and `-c` |
 | `error[project/var-substitution]: undefined variable` | A `{{ .NAME }}` reference has no value | Pass the var file with `--var-file`, or set `RUDDER_<NAME>` |
 | "Project configuration is valid" but dry-run shows nothing | No changes detected | Verify files are in correct location |
 | Validation passes but dry-run fails | API/auth issue | Run `rudder-cli workspace info --json` to verify auth |

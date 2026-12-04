@@ -21,7 +21,7 @@ To pick single skills instead, or to use another agent such as Cursor, use the S
 
 ## Data handling
 
-The plugin ships skills only. It stores no data and sends nothing anywhere itself. `rudder-cli` uses the RudderStack access token you configure (`rudder-cli auth login` or `RUDDERSTACK_ACCESS_TOKEN`), so what it can change follows that token.
+The plugin ships skills only. It stores no data and sends nothing anywhere itself. `rudder-cli` uses the RudderStack access token you configure (`rudder-cli auth login`, which keeps it in your OS keychain, or `RUDDERSTACK_ACCESS_TOKEN` in CI), so what it can change follows that token.
 
 ## Links
 

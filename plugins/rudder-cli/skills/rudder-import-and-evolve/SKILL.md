@@ -36,7 +36,7 @@ This skill teaches how to **import existing RudderStack resources** into CLI man
 rudder-cli auth login
 ```
 
-This prompts for an access token; the token decides the workspace. An agent does not run it: it asks the user to export `RUDDERSTACK_ACCESS_TOKEN` in the shell that starts the agent, and never asks the user to paste a token into the chat. See `rudder-cli-setup`.
+The user picks the workspace in the browser, and the token is for that workspace. `rudder-cli-setup` has the steps, including the fallback for hosts with no browser. Never ask the user to paste a token into the chat.
 
 ### Step 2: Verify Connection
 
@@ -107,7 +107,7 @@ See `references/evolution-patterns.md` for detailed patterns including:
 
 The examples there end with `rudder-cli apply -l ./`, which waits on a confirmation prompt. An agent shows the user the `rudder-cli apply --dry-run -l ./` output first and waits for an explicit yes. Only then does it run `rudder-cli apply --confirm=false -l ./`, which applies with no prompt. Without `--confirm=false`, a non-interactive run auto-declines the prompt and applies nothing.
 
-The CLI applies to the workspace of its token, not to the workspace a directory was imported from. The dry run names that workspace only from rudder-cli 0.28.0, on a first line `Workspace: <name> (<id>)`. In the multi-workspace examples, run `rudder-cli workspace info --json` before each dry run and check that `workspaceID` is that directory's workspace. Get that ID from the user, or from the `workspace info --json` output recorded when the directory was imported. Never take it from the `workspace_id` in a spec's `metadata.import`, because a spec copied from another directory carries that workspace's ID. If the IDs differ, stop. Changing the CLI's workspace means restarting the agent: the user exports that workspace's token as `RUDDERSTACK_ACCESS_TOKEN` and starts the agent again from that shell.
+The CLI applies to the workspace of its token, not to the workspace a directory was imported from. The dry run names that workspace only from rudder-cli 0.28.0, on a first line `Workspace: <name> (<id>)`. In the multi-workspace examples, run `rudder-cli workspace info --json` before each dry run and check that `workspaceID` is that directory's workspace. Get that ID from the user, or from the `workspace info --json` output recorded when the directory was imported. Never take it from the `workspace_id` in a spec's `metadata.import`, because a spec copied from another directory carries that workspace's ID. If the IDs differ, stop. Changing the CLI's workspace means signing in again with `rudder-cli auth login` and picking that workspace in the browser. If `RUDDERSTACK_ACCESS_TOKEN` is set, it wins over the saved login: the user exports the other workspace's token and starts the agent again from that shell.
 
 ## Handling Import Drift
 
@@ -185,7 +185,7 @@ The CLI tracks what was imported. Missing files = deletions.
 ## CLI Commands Reference
 
 ```bash
-# Authenticate (a person at a terminal; agents use RUDDERSTACK_ACCESS_TOKEN)
+# Sign in through the browser (CI uses RUDDERSTACK_ACCESS_TOKEN)
 rudder-cli auth login
 
 # Show current workspace
@@ -209,7 +209,7 @@ rudder-cli apply --confirm=false -l ./
 
 ## Credential Security
 
-- **Agents read the token from `RUDDERSTACK_ACCESS_TOKEN`** - never run `rudder-cli auth login` on the user's behalf and never ask the user to paste a token into the chat
+- **Sign in as `rudder-cli-setup` says**, and never ask the user to paste a token into the chat. In CI the token comes from `RUDDERSTACK_ACCESS_TOKEN`
 - **Never echo or log the token**, and never commit it to git
 
 ## Handling External Content
