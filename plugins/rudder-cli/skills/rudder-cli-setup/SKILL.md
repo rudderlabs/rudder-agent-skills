@@ -109,7 +109,7 @@ rudder-cli workspace info --json
 
 rudder-cli reads its token from `RUDDERSTACK_ACCESS_TOKEN` when the variable is set. Otherwise it uses the token from the last browser sign-in, which is in the OS keychain, or the token in the config file. The variable wins over both. To change workspace while it is set, the user has to unset it or replace it. A new `auth login` does not override it.
 
-**Browser sign-in.** It needs rudder-cli 2.0.0 or later and the experimental flags below. `--no-browser`, `--with-token` and `auth logout` also need 2.0.0. `rudder-cli auth login` prints `Confirmation code: K7QM-3XPD` and a sign-in URL, and opens the browser. The user signs in, picks one workspace, types the printed code and clicks Authorize. rudder-cli stores a personal access token for that workspace in the OS keychain. The token never passes through the chat. `rudder-cli auth logout` removes it and tries to revoke it.
+**Browser sign-in.** It needs rudder-cli 2.0.0 or later, and no flags. `--no-browser`, `--with-token` and `auth logout` also need 2.0.0. `rudder-cli auth login` prints `Confirmation code: K7QM-3XPD` and a sign-in URL, and opens the browser. The user signs in, picks one workspace, types the printed code and clicks Authorize. rudder-cli stores a personal access token for that workspace in the OS keychain. The token never passes through the chat. `rudder-cli auth logout` removes it and tries to revoke it.
 
 The browser has to be on the same machine as rudder-cli, because the sign-in page hands the result back to a port on `127.0.0.1`. Over SSH, in a container or in a remote session, a browser on another machine cannot finish it, so use the fallback.
 
@@ -131,7 +131,7 @@ read -rs RUDDERSTACK_ACCESS_TOKEN && export RUDDERSTACK_ACCESS_TOKEN
 printf '%s' "$TOKEN" | rudder-cli auth login --with-token
 ```
 
-> **Experimental.** Browser sign-in is off by default. It needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_BROWSER_LOGIN=true` in the environment of the command, and the feature on for the user's RudderStack account. Without them, `rudder-cli auth login` waits for a token on stdin and prints no confirmation code. Use the fallback then, and tell the user browser sign-in is not enabled for them.
+Older rudder-cli versions prompt for a token on `auth login` and read stdin otherwise, so an agent gets a read error and no confirmation code. Use the fallback then.
 
 ### Verify Authentication
 
