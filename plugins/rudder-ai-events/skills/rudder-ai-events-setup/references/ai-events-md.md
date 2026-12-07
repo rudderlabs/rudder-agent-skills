@@ -310,6 +310,7 @@ Ids for Config `known_limits`; the plan's limit decisions name each one that app
 
 ## Field rules
 
+- On resume, setup moves an approved old-layout plan (including 0.0.10's `## Files to change`) to the current headings, keeping approved decisions and file entries unchanged. Add the required test scope under `## Files and tests`, set `status: draft`, show the additions and ask for approval again before instrument runs.
 - Approval changes only `status`; it never answers open questions or confirms identity. Keep `draft` while blocking questions remain. Set `identity.*.confirmed` only from cited code or a specific user answer; `identity.open_questions` must be empty and every required identity source confirmed before approval. Setup step 2.6 controls explicit approval. After approval, a route change, a production file outside Files and tests, or any other change to what gets instrumented (surfaces, identity, config, events, legacy migration) sets `status: draft` and needs a new approval before commit. Refreshing `path` / `symbol` references after code moves does not.
 - Required test infrastructure for approved surfaces is in scope: setup lists exact test files/projects, test dependencies and runner/CI wiring under Files and tests, and instrument implements them. If discovery missed required infrastructure, add its exact paths to the plan; unrelated production changes need reapproval.
 - References use `path` plus `symbol` (route, function, variable). Use `path:line` only in chat; lines go stale.

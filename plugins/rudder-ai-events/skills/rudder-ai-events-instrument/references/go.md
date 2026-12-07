@@ -90,7 +90,7 @@ func (lazyClient) Flush(ctx context.Context) error {
 // rudderstackai.WithAnalytics(lazyClient{})
 ```
 
-`Configure` changes only the options passed and returns an error for an invalid one (changing nothing). `WrapMCPServer` / `ruddermcpgo.WrapServer` take their own options; `WithSampleRates` and global content capture apply to their events. MCP `CaptureContent: false` inherits global capture; disable it explicitly per server with `ContentCapture: &rudderstackai.ContentCapture{Default: rudderstackai.Ptr(false)}`. Other configuration uses the wrapper options.
+`Configure` changes only the options passed and returns an error for an invalid one (changing nothing). `WrapMCPServer` / `ruddermcpgo.WrapServer` take their own options; `WithSampleRates` applies to their events. Capture options follow the approved SDK version: on v0.6.0, set each wrapper's `CaptureContent` from the plan (false or omitted means no capture, regardless of global capture). Later versions (verified v0.10.0 and v0.15.0) inherit global capture; disable it per server with `ContentCapture: &rudderstackai.ContentCapture{Default: rudderstackai.Ptr(false)}`. Other configuration uses the wrapper options.
 
 Only the v0.4 options the plan enables (check the returned error):
 

@@ -17,7 +17,7 @@ Takes an existing app with LLM features to the standard RudderStack AI events (s
 | 3. Instrument | Minimal code changes from the approved plan | `rudder-ai-events-instrument` |
 | 4. Verify | Capture events locally, validate against the spec | `rudder-ai-events-verify` |
 
-**Resuming.** Read the existing plan and reuse approved exact pins. Recheck changed manifests and blockers against discovery's Install preflight; refresh versions only on request or when changing the target. A scope/config change returns the plan to `draft` under the plan's Field rules. Approved plans go to instrument; drafts return to step 2.6.
+**Resuming.** Read the existing plan and reuse approved exact pins. Recheck changed manifests and blockers against discovery's Install preflight; refresh versions only on request or when changing the target. A scope/config change returns the plan to `draft` under the plan's Field rules. For an old plan layout, apply the [plan reference](references/ai-events-md.md)'s resume migration rule under Field rules before handoff. Approved plans go to instrument; drafts return to step 2.6.
 
 ## Step 1: Discover (read-only)
 
