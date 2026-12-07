@@ -16,7 +16,7 @@ The customer-facing summary: first in the file, a screen or less, plain language
 
 1. **Events**: table of event, `new` / `changed` / `unchanged` / `removed`, when it fires, count per turn (or per job run).
 2. **Code touched**: one line per file or entry point.
-3. **Identity**: where `userId` / `anonymousId` come from per entry point; the account (`account_id`, and `context.groupId` if legacy carried it); `ai_system` plus `on_behalf_of` for background work.
+3. **Identity**: where `userId` / `anonymousId` come from per entry point, including the language's actual fallback; the account (`account_id`, and `context.groupId` if legacy carried it); `ai_system` plus `on_behalf_of` for background work. .NET sends `anonymousId: ai_system` when neither ID is resolved, never a per-request anonymous ID. For user-facing .NET chat without login, plan `rl_anonymous_id` through forwarded cookies with `identity_from_cookies: true`, or a client header mapped to `AnonymousId`, including feedback; do not leave the `ai_system` default.
 4. **Data that leaves the app**: the property groups sent; prompt and answer text not sent unless content capture is on, and what masking covers when it is. With capture on and a client surface, the browser sends prompt and feedback text too, masked the same way; say so.
 5. **Impact**: estimated AI events per turn and per job run, with the high-volume sources named (MCP servers, fan-out, per-call events, tools called in loops) and their planned per-event sampling rates, extra model calls (classifier), flush points and their time bounds.
 6. **Switch off and roll back**: the switch that stops the AI events, the legacy-events switch, and the revert path. With MCP servers (or SDK tracing), say that turning the AI switch off stops their events only after a restart.
@@ -39,7 +39,7 @@ status: draft                      # draft | approved; only an explicit user app
 | `ai_response_received` | new | an answer finishes, fails or is stopped; each digest run and workspace step | 1 server + 1 browser copy per turn; 1 per run + 1 per workspace |
 | `ai_user_action` | new | thumbs or copy on an answer | 1 server + 1 browser copy per click |
 | `mcp_client_seen`, `mcp_tool_called` | new | docs-mcp: a client connects; each tool call | 1 per client and user per day; 1 per call |
-| `ticket_created` | new | the `create_ticket` tool runs | 1 per call |
+| `ticket_created` | new | the `create_ticket` result confirms `created: true` | 1 per created ticket |
 | `chatTurnCompleted` | unchanged | as today | 1 per turn |
 
 - Code touched: `src/analytics.ts` (configure, switches, flush), `src/llm.ts` (wrapper), `src/routes/chat.ts` and `src/routes/feedback.ts` (interaction, feedback IDs), `src/mcp/server.ts` (wrap), `jobs/digest.py` (task), `public/app.js` (browser copies), `analytics/tracking-plan.yaml` (client event catalog), `src/generated/analytics.ts` (regenerate typed calls with the repo's generator), manifests and lockfiles.
@@ -57,7 +57,7 @@ status: draft                      # draft | approved; only an explicit user app
 | support-widget (client) | client copies through `rudderanalytics` | instrument |
 | docs-mcp (mcp) | `wrapMcpServer` with `identify` | instrument |
 
-Branch: `feat/ai-events` (the repo was on `main`). Plan file: kept local in the repo's `info/exclude`; instrument and verify resume from it.
+Branch: `feat/ai-events` (the repo was on `main`). Plan file: untracked; instrument and verify resume from it. Optional: add the line `ai-events.md` to the repo's `info/exclude` yourself; the exclude has not been added.
 
 Decided from code (override any): legacy `chatTurnCompleted` keeps sending; prices from the rate table in `src/billing/rates.ts`; the chat tool `create_ticket` is a declared tool event (it changes data); intents reuse `ticket.category`.
 
@@ -192,7 +192,7 @@ spec:
     labels_set_by: app               # classifier | app | none (never populated)
     classifier: { enabled: false }
     event_rules:
-      - { tool: create_ticket, event: ticket_created, properties: [priority], when: always }
+      - { tool: create_ticket, event: ticket_created, properties: [priority], when: always } # predicate: result.created == true; failed/not-found/no-op/missing results skipped
     scores: { evaluator: none, evaluations: [] }
     server_feedback: true
     prices:
@@ -393,7 +393,7 @@ Ids for Config `known_limits`; the plan's Known limits section names each one th
 | `dotnet_platform` | .NET 8+, no trimming/Native AOT or OpenTelemetry exporter; trace IDs passed explicitly; process-exit flush is best effort; RudderAnalytics cannot report queue-full or set span message IDs. |
 | `dotnet_ichatclient` | IChatClient loses gateway header-only cost/served-model details; its OpenAI adapter cannot retry rejected stream-usage parameters and can reject custom tools, missing tool-call IDs or partial streamed arguments before tracking. |
 | `dotnet_mcp` | Requests rejected before C# message filters are not tracked; stdio has no HTTP claims/headers; negotiated protocol must be checked. Request context is off by default and must be enabled explicitly. `FeedbackRequests` uses `submit_feedback`; deprecated `CapabilityRequests` uses `request_capability`, never both. |
-| `dotnet_verification` | .NET Recorder captures only Track; other methods throw NotSupportedException (use the mock data plane). No .NET check/what-changes CLI: use an exact pinned Node.js, Python or Go checker, and report any unsupported wrapper/schema as unverified. |
+| `dotnet_verification` | .NET Recorder captures only Track; other methods throw NotSupportedException (use the mock data plane). No .NET check/what-changes CLI, and released checkers reject `ai-sdk-dotnet`: run structural checks, report schema as not verified, and do not try several checker versions. |
 | `go_integrations` | Go covers OpenAI, Anthropic, Google Gen AI and Bedrock clients plus `RecordCall`; no LangChain, agent-framework or Vercel AI SDK integrations; Google Gen AI retries, and openai-go / anthropic-sdk-go connection-error retries outside an interaction, are recorded per attempt; streams must be read inside the interaction. |
 | `trace_id_opt_in` | `trace_id` is sent only when the app passes it, or with the SDK's span processor and `linkTraceId: true` / `link_trace_id=True` (Go: `WithTraceIDFrom(rudderotel.TraceID)`). Go MCP servers always take it from the request `_meta` `traceparent` / `com.rudderstack/trace_id`. |
 | `requested_model_false_positive` | `requested_model` is sent only by the OpenAI, Anthropic and Google Gen AI integrations, the Vercel AI SDK, LiteLLM and `recordCall` when the app passes it; Anthropic models through Bedrock or Vertex AI IDs can carry it although the same model served the call (Node.js 0.6.0 normalises these IDs and sends none). |
@@ -407,6 +407,7 @@ Ids for Config `known_limits`; the plan's Known limits section names each one th
 - References use `path` plus `symbol` (route, function, variable). Use `path:line` only in chat; lines go stale.
 - `spec.config.intents`: for chat surfaces, 3 to 10 snake_case labels drafted from system prompts, tool descriptions, routes and docs, never from production data, plus `other` last. Background-only apps with the classifier off: `[other]`. The SDK adds `other` itself, so instrumentation passes the list without it.
 - `spec.config.event_rules[].when`: `result_seen` fires only after the app sends the tool's result back to the model in the same interaction; use it when the app runs the tool loop, else `always`. For write tools, inspect every success return for no-op results (`created: false`, `status: "skipped"`, already connected, blocked) and record the result-aware predicate beside the rule; apply the same rules to every endpoint exposing that tool.
+- .NET `when` above is firing time, not the `ToolEventRule.When` predicate (`Func<object?, object?, bool>?`, arguments then result). Record the actual result shape and an explicit success condition beside the rule; make its `## What changes` row match. MCP gives parsed JSON or `null`, not the raw text: plan a structured result if needed. Example: `refund_processed` fires only for JSON `refunded: true`, using the predicate in `rudder-ai-events-instrument` `references/dotnet.md`; failed/not-found/no-op/missing results send none.
 - `spec.config.prices`: rates from the app's own code or given by the user; never looked up, never from an internal list. Every other model ID goes in `unpriced_models`: events carry tokens and no `total_cost_usd` unless usable provider-reported cost exists (e.g. a gateway or the Claude Agent SDK); one successful call with neither prices nor usable reported cost drops cost for the whole turn, instrument leaves a `TODO` at the price config, and verify uses dummy prices. Never a blocker. Claude Agent SDK new-session cost needs no prices; resumed-session cost requires `surfaces[].usage_baseline_source`: persist the snapshot per session and pass it back as the baseline, or mark resumed without a durable baseline. A cached in-process baseline can still supply per-turn reported cost; without either baseline, cost needs registered prices and subagent usage can be undercounted. In-memory snapshots break across pods/restarts; record that limit and the customer's choice under Cost.
 - `surfaces[].interaction_id_source`:
   - `sdk`: the SDK mints it.

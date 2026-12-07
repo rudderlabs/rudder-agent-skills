@@ -4,11 +4,11 @@ Plan values below (surfaces, `capture_content`, `switches`, legacy events, event
 
 Everything runs locally, without provider keys and without sending anything to RudderStack. Work in a scratch directory outside the repo (for example `$TMPDIR/ai-events-verify/`), never in the user's source tree.
 
-The checker, the recorders and both schemas ship with the SDKs (`@rudderstack/ai` / `rudderstack-ai` 0.8.0 or later, `ai-sdk-go` v0.4.0 or later); 0.8.0 checkers accept 0.3.0 and 0.4.0 captures. For an app on an older SDK, run the latest checker from scratch and import `Recorder` from that scratch install in tests. .NET `RudderStack.AI` 0.18.0 ships a Track-only recorder and no checker CLI. This skill ships only `scripts/mock_server.py`, the mock data plane and model server for option B (Python 3, standard library only; copy it into the scratch directory).
+The checker, the recorders and both schemas ship with the SDKs (`@rudderstack/ai` / `rudderstack-ai` 0.8.0 or later, `ai-sdk-go` v0.4.0 or later); 0.8.0 checkers accept 0.3.0 and 0.4.0 captures. For an app on an older non-.NET SDK, run the latest checker from scratch and import `Recorder` from that scratch install in tests. .NET `RudderStack.AI` 0.18.0 ships a Track-only recorder and no checker CLI (section 1). This skill ships only `scripts/mock_server.py`, the mock data plane and model server for option B (Python 3, standard library only; run in place from this loaded skill's directory, do not copy it). Run the documented commands directly (`python3`, `dotnet run`, `npm`, `uv`, `go run`, `curl`), not generated wrapper shell scripts.
 
 ## 1. Checker
 
-Three equivalent commands: the same flags, the same output lines, the same exit codes (0 pass, 1 a check failed, 2 bad usage or an unreadable file). The released checkers accept 0.3.0 and 0.4.0 captures; v0.4 events must carry 0.4.0 fields only when the plan pins a v0.4 SDK. Each validates against the spec schema and the browser-event schema it ships, so no schema download is needed. They read any capture, whatever language the app is written in: use the one matching the app's runtime, at the plan's SDK version or latest from scratch for an older SDK.
+Three equivalent commands: the same flags, the same output lines, the same exit codes (0 pass, 1 a check failed, 2 bad usage or an unreadable file). The released checkers accept 0.3.0 and 0.4.0 captures except .NET (below); v0.4 events must carry 0.4.0 fields only when the plan pins a v0.4 SDK. Each validates against the spec schema and the browser-event schema it ships, so no schema download is needed. Use the one matching the app's runtime, at the plan's SDK version or latest from scratch for an older SDK.
 
 | Runtime | Check | What changes |
 |---|---|---|
@@ -16,9 +16,9 @@ Three equivalent commands: the same flags, the same output lines, the same exit 
 | Python 3.12+ | `uv run --no-project -p 3.12 --with "rudderstack-ai[check]==<VERSION>" python -m rudderstack.ai.check events.jsonl [flags]` (or `pip install "rudderstack-ai[check]==<VERSION>"` in a 3.12 virtualenv) | the same with `python -m rudderstack.ai.check what-changes before.jsonl events.jsonl` |
 | Go | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.2.0 events.jsonl [flags]` | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.2.0 what-changes before.jsonl events.jsonl` |
 
-.NET, Deno and browser-only repos use any available checker above at an exact published version; record it in the report and keep checker dependencies outside the browser repo. Deno recorder tests run under the repo's own `deno test`.
+Deno and browser-only repos use any available checker above at an exact published version; record it in the report and keep checker dependencies outside the browser repo. Deno recorder tests run under the repo's own `deno test`.
 
-For .NET, record the checker's own exact version separately from the .NET SDK version; never substitute `0.18.0` into a Node.js/Python command. Check `ai-sdk-dotnet` captures with `version: 0.18.0` and `specVersion: 0.4.0`. If the released checker rejects this wrapper or newer .NET events (for example `mcp_feedback_submitted`), report the schema/checker gap as unverified and keep verification incomplete; do not strip fields, rename the wrapper or claim PASS.
+For .NET, no released checker accepts `context.wrapperLibrary.name: ai-sdk-dotnet` (Node.js 0.8.0 / 0.17.0 and Go aicheck included), and .NET ships none. Do not try several checker versions. Inspect captures against section 6's structural checks: counts, joins, identity, content, statuses, switches, MCP and planned fields, including wrapper `ai-sdk-dotnet`, `version: 0.18.0` and `specVersion: 0.4.0`. Report schema as `NOT VERIFIED` for the unsupported wrapper and overall verification as `INCOMPLETE` when structural checks pass; do not strip fields, rename the wrapper or claim schema PASS.
 
 Run them from the scratch directory (inside a repo, `devEngines` can make `npx` fail with `EBADDEVENGINES`). `--help` lists every flag. The browser-event schema is `spec/ai-client-events-v0.2.schema.json` in the npm package, `rudderstack/ai/check/ai-client-events-v0.2.schema.json` in the Python wheel and `cmd/aicheck/schemas/` in the Go module; `--spec` / `--client-schema` override them only for a newer draft.
 
@@ -66,7 +66,7 @@ Node.js, Python and Go recorders record every `track`, `identify`, `page`, `scre
 
 Runs the app as is, with its real RudderStack client and real provider SDK pointed at localhost.
 
-1. Start it in the background (Python 3, standard library only): `python3 <scratch>/mock_server.py 8787 <scratch>/events.jsonl`.
+1. Start it in the background (Python 3, standard library only): `python3 <skill dir>/scripts/mock_server.py <port> <scratch>/events.jsonl`, resolving `<skill dir>` from this loaded skill. Use port 8787 for the URLs below.
 2. Run the app from its usual working directory (static files and relative paths depend on it), with variables set for that command only, never in `.env`. Without a `cd`, use the package manager's directory flag: `env NAME=value ... npm --prefix <repo> start`, `env NAME=value ... uv --directory <repo> run python -m <module>`, `env NAME=value ... go -C <repo> run ./cmd/<app>`, `env NAME=value ... dotnet run --project <repo>/<project>.csproj --no-launch-profile` (.NET: preserve the app's working directory). Variables:
    - the plan's data plane URL variable: `http://127.0.0.1:8787`; its write key variable: `local-test`
    - OpenAI: `OPENAI_BASE_URL=http://127.0.0.1:8787/v1`, `OPENAI_API_KEY=test`; Anthropic: `ANTHROPIC_BASE_URL=http://127.0.0.1:8787`, `ANTHROPIC_API_KEY=test`
@@ -194,13 +194,15 @@ npx -y @rudderstack/ai@<VERSION> what-changes before.jsonl events.jsonl
 
 (or the Python / Go `what-changes`, section 1).
 
+.NET has no compatible released `what-changes`: compare switch-off and switch-on captures directly to complete the same six parts; keep schema not verified.
+
 `before.jsonl` is the same traffic with `ai_events_env` off. It prints the events table (`new`, `changed`, `unchanged`, `removed`, with counts; browser copies, legacy events that use an `ai_*` or `mcp_*` name (`(legacy)`), and AI SDK events with a customer name (`(AI SDK)`, declared tool events) on their own rows; a span's raw `otlp` block is left out) and, per changed event, one redacted before/after JSON pair with the differing fields and their before and after values listed. A value change counts (status, model, cost); fields that differ on every run (interaction, conversation and session IDs, `anonymousId`, timestamps such as `createdAt` or `created_at`, durations and latency) count only when added, removed or retyped. Equal occurrences pair first, whatever order the captures hold them in; the rest pair in capture order, and an occurrence with no counterpart (an added or dropped turn) is compared with the other capture's first one. Timestamps are masked in the printed pairs too. IDs, user and account IDs, `on_behalf_of`, emails, `traits` and timestamps are redacted; check the remaining values before sharing. Add the "When it fires" column and the other five parts (code touched, identity, data that leaves the app, impact, switch off and roll back) from the plan, corrected by what the capture showed.
 
 ## 6. Checklist
 
 | Check | Pass when |
 |---|---|
-| Schema | every AI and MCP event passes its v0.4 definition (`ai-events-v0.4.schema.json`) and, when the plan pins a v0.4 SDK, v0.4 events carry `specVersion: 0.4.0` (tracing spans, `integration: tracing` or `tracing/vercel-ai-sdk`, carry none); events carry a `context.wrapperLibrary.name` of `@rudderstack/ai`, `rudderstack-ai`, `ai-sdk-go` or `ai-sdk-dotnet`; client events also pass the client schema |
+| Schema | every AI and MCP event passes its v0.4 definition (`ai-events-v0.4.schema.json`) and, when the plan pins a v0.4 SDK, v0.4 events carry `specVersion: 0.4.0` (tracing spans, `integration: tracing` or `tracing/vercel-ai-sdk`, carry none); events carry a `context.wrapperLibrary.name` of `@rudderstack/ai`, `rudderstack-ai` or `ai-sdk-go`; client events also pass the client schema. .NET: `NOT VERIFIED` (released checkers reject `ai-sdk-dotnet`); inspect wrapper/version fields separately (section 1). |
 | One final answer per turn | each completed `interaction_id` has exactly one final server `ai_response_received`, plus one `paused` response per pause; a run still waiting has only paused responses; every turn has at most one server `ai_user_prompt_created`; with a client surface, at most one client prompt copy and one client answer copy per server answer, paused or final |
 | Joins | prompt, answer, actions and declared tool events of a turn share `interaction_id`, `conversation_id`, `feature` and `surface`; the browser, driven with the server's returned ID, uses it for its copies and actions (`--expect-joins`) |
 | Identity | browser/server copies share the planned account and group context; Slack Connect feedback retains the answer's `team.id`, not the rater's home team; chat events carry the planned `userId` and, with cookies, `anonymousId` and `context.sessionId`; background events have no `userId` and carry `account_id` / `on_behalf_of` where planned |

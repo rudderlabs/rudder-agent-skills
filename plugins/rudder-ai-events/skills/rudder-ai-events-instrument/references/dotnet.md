@@ -99,6 +99,8 @@ Input tokens include cache reads and writes; output tokens include reasoning. Un
 
 In ASP.NET Core, set identity from the app's verified user and forward browser cookies explicitly. No built-in ASP.NET identity middleware is installed:
 
+With neither `UserId` nor `AnonymousId` after cookie resolution, events send `anonymousId: ai_system`, not a generated per-request ID. For chat without login, use the plan's `rl_anonymous_id` cookie (forward `CookieHeader` with `IdentityFromCookies = true`) or client header mapped to `AIContextValues.AnonymousId`; carry the same identity to feedback.
+
 ```csharp
 using var scope = RudderStackAI.UseContext(new AIContextValues
 {
@@ -198,7 +200,20 @@ RudderStackAI.Configure(o =>
 });
 ```
 
-`ToolEventRule.When` and `Properties` receive original arguments and results; use a result-aware predicate to exclude successful no-op writes. With `labels_set_by: classifier`, configure `ClassifierOptions.FromChatClient(client, model, intents: ...)` or the app's callback; omit `other` from the list. Scores use `EvaluatorOptions` or `RudderStackAI.TrackScore(new TrackScoreOptions { ... })`. Prices support `Provider`, cache-write rates, tiers, long context and server tools; translate from the plan using the public docs, never invent rates. Check each model with `RudderStackAI.EstimateCost(new CostInput { Provider = provider, Model = model, InputTokens = 1000, OutputTokens = 100 })`; `null` means unpriced.
+`ToolEventRule.When` is `Func<object?, object?, bool>?`: `(arguments, result) => bool`; `Properties` receives the same inputs. `false` or a thrown predicate suppresses the event. Check the integration's actual result shape, never `result.ToString()`: MCP supplies a `JsonNode` from `structuredContent` or parsed JSON in a single text block, otherwise `null` (including plain-text results). For a refund tool returning JSON `{ "refunded": true }` only after a write, skip failed, not-found, no-op and missing results:
+
+```csharp
+using System.Text.Json.Nodes;
+
+var refundRule = new ToolEventRule("refund_processed")
+{
+    When = (_, result) => result is JsonObject obj
+        && obj["refunded"] is JsonValue value
+        && value.TryGetValue<bool>(out var refunded) && refunded,
+}; // put under EventRules["refund_order"] on each planned endpoint
+```
+
+If a tool returns only plain text, plan a structured success result before using this predicate. With `labels_set_by: classifier`, configure `ClassifierOptions.FromChatClient(client, model, intents: ...)` or the app's callback; omit `other` from the list. Scores use `EvaluatorOptions` or `RudderStackAI.TrackScore(new TrackScoreOptions { ... })`. Prices support `Provider`, cache-write rates, tiers, long context and server tools; translate from the plan using the public docs, never invent rates. Check each model with `RudderStackAI.EstimateCost(new CostInput { Provider = provider, Model = model, InputTokens = 1000, OutputTokens = 100 })`; `null` means unpriced.
 
 ## 9. trace_id
 
@@ -285,10 +300,11 @@ if (answers.Count != 1 || answers[0]["properties"]?["conversation_id"]?.GetValue
 // Assert the plan's usage, status and identity too.
 ```
 
-Run `dotnet build` and `dotnet test` with the repo's configuration. The recorder captures only `Track`; other analytics methods throw `NotSupportedException`, so use the mock data plane when the app also calls them. No .NET `check` / `what-changes` CLI exists; use a pinned Node.js, Python or Go checker from scratch (`rudder-ai-events-verify`).
+Run `dotnet build` and `dotnet test` with the repo's configuration. The recorder captures only `Track`; other analytics methods throw `NotSupportedException`, so use the mock data plane when the app also calls them. Run the structural checks in `rudder-ai-events-verify`; report the schema check as not verified (see Known limits).
 
 ## Known limits
 
+- No .NET `check` / `what-changes` CLI; released checkers do not accept `context.wrapperLibrary.name: ai-sdk-dotnet` (Node.js 0.8.0 / 0.17.0 and Go aicheck included). Schema verification remains incomplete; do not try several checker versions.
 - No direct Anthropic, Google Gen AI or Bedrock wrapper; use an `IChatClient` adapter or `RecordCall`.
 - No LangChain, OpenAI Agents, Claude Agent SDK, Vercel AI SDK or framework span integration; no Claude usage-snapshot recipe.
 - No OpenTelemetry exporter; pass trace IDs explicitly. Reflection serialization prevents trimming and Native AOT.
