@@ -1,6 +1,6 @@
 # Discovery heuristics
 
-Read-only. Use Glob and Grep (or `rg` / `grep -rn`) over source files; skip `node_modules/`, `.venv/`, `venv/`, `dist/`, `build/`, `.next/`, `vendor/` and lockfiles except to read resolved versions. Never open `.env*`, `*.pem`, `*.key`, secrets files or credential stores. Every finding goes into `ai-events.md` (its Config block) as a `path` plus a `symbol` (route, function, variable).
+Read-only. Use Glob and Grep (or `rg` / `grep -rn`) over source files; skip `node_modules/`, `.venv/`, `venv/`, `dist/`, `build/`, `.next/`, `vendor/` and .NET output directories (`bin/`, `obj/`) and lockfiles except to read resolved versions. Never open `.env*`, `*.pem`, `*.key`, secrets files or credential stores. Every finding goes into `ai-events.md` (its Config block) as a `path` plus a `symbol` (route, function, variable).
 
 ## 1. Runtimes and manifests
 
@@ -10,13 +10,14 @@ Read-only. Use Glob and Grep (or `rg` / `grep -rn`) over source files; skip `nod
 | Deno version | `deno.json` / `deno.jsonc`, `.dvmrc`, `Dockerfile` `FROM denoland/deno:`; `deno --version` | Node.js floor does not apply; first instrumented PR must prove the SDK under the repo's own `deno test` |
 | Python version | `requires-python` in `pyproject.toml`, `.python-version`, `runtime.txt`, `Dockerfile` `FROM python:` | below 3.12 (`rudderstack-ai` needs 3.12+) |
 | Go version | the `go` line in `go.mod`, `Dockerfile` `FROM golang:` | below the `go` line of the chosen `ai-sdk-go` version's `go.mod` (v0.2.0: `go 1.26.10`); read it, never assume |
-| Package manager | `package-lock.json` (npm), `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `deno.lock` (deno); `uv.lock`, `poetry.lock`, `Pipfile.lock`, `requirements*.txt`; `go.sum` | |
+| .NET target/runtime | `TargetFramework` / `TargetFrameworks` in `.csproj` or `Directory.Build.props`, `global.json`, `dotnet --version`, `dotnet --list-runtimes`; ASP.NET Core hosts (`Microsoft.NET.Sdk.Web`, `WebApplication.CreateBuilder`) | below .NET 8, trimming/Native AOT enabled, or missing ASP.NET Core shared framework for MCP (even stdio) |
+| Package manager | `package-lock.json` (npm), `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `deno.lock` (deno); `uv.lock`, `poetry.lock`, `Pipfile.lock`, `requirements*.txt`; `go.sum`; `.csproj`, `Directory.Packages.props` (`ManagePackageVersionsCentrally`), `packages.lock.json`, `NuGet.Config` / `nuget.config` | |
 
-Manifests give a floor; the interpreter in use comes from `node --version`, `deno --version`, `.venv/bin/python --version`, `uv run python --version` or `go version` (read-only commands). Record where the version came from. For Deno, discover the selected manifest and lock settings, including a custom lockfile path or disabled locking; list only the actual files under Files to change. A blocked surface stays in the plan with `status: blocked` and the reason; do not upgrade the runtime yourself. Deno uses the Node SDK (`language: node`, `package_manager: deno`): it relies on `AsyncLocalStorage` and `node:` builtins, which Deno supports; record the exact Deno version and the repo's `deno test` command under Dependencies and blockers.
+Manifests give a floor; the interpreter in use comes from `node --version`, `deno --version`, `.venv/bin/python --version`, `uv run python --version`, `go version`, `dotnet --version` or `dotnet --list-runtimes` (read-only commands). Record where the version came from. For Deno, discover the selected manifest and lock settings, including a custom lockfile path or disabled locking; list only the actual files under Files to change. A blocked surface stays in the plan with `status: blocked` and the reason; do not upgrade the runtime yourself. Deno uses the Node SDK (`language: node`, `package_manager: deno`): it relies on `AsyncLocalStorage` and `node:` builtins, which Deno supports; record the exact Deno version and the repo's `deno test` command under Dependencies and blockers.
 
 ### LLM and agent libraries
 
-Search every manifest (`package.json`, `deno.json`, `deno.jsonc`, `pyproject.toml`, `requirements*.txt`, `Pipfile`, `setup.cfg`, `go.mod`) and Deno `npm:` imports for these names. Read the resolved version from the lockfile and compare it with the supported range.
+Search every manifest (`package.json`, `deno.json`, `deno.jsonc`, `pyproject.toml`, `requirements*.txt`, `Pipfile`, `setup.cfg`, `go.mod`, `.csproj`, `Directory.Packages.props`) and Deno `npm:` imports for these names. Read the resolved version from the lockfile and compare it with the supported range.
 
 | Library | Node.js package (supported) | Python package (supported) | Integration |
 |---|---|---|---|
@@ -45,6 +46,15 @@ Go (`github.com/rudderlabs/ai-sdk-go`, one module per integration; read the vers
 | MCP servers, mcp-go | `github.com/mark3labs/mcp-go` (v0.55.1 or later; tested to v1.2.1) | `ruddermcpgo.WrapServer` (section 5) |
 | Anything else, including the older `github.com/openai/openai-go` v1/v2, LangChainGo, agent frameworks | | `Interaction.RecordCall()` |
 
+.NET (`RudderStack.AI` 0.18.0; read `PackageReference` and central `PackageVersion`, then resolved versions from `packages.lock.json` or existing `obj/project.assets.json`):
+
+| Library | NuGet package (supported) | Integration |
+|---|---|---|
+| OpenAI Chat Completions / Responses; gateways | `OpenAI` 2.6.0 or later, before 3.0.0 | `RudderStack.AI.OpenAI`: `AddRudderStack` |
+| Microsoft.Extensions.AI | `Microsoft.Extensions.AI` 10.3.0 or later, before 12.0.0 | `RudderStack.AI.Extensions.AI`: `UseRudderStack` on `IChatClient` |
+| MCP servers, official C# SDK | `ModelContextProtocol` 2.0.0 or later, before 3.0.0; HTTP hosts also `ModelContextProtocol.AspNetCore` | `RudderStack.AI.ModelContextProtocol`: `WithRudderStack` |
+| Anything else | provider adapters for `IChatClient`, or manual calls | `Interaction.RecordCall(new LlmCall { ... })`; no direct Anthropic, Google Gen AI, Bedrock or agent-framework wrappers |
+
 ### Install preflight
 
 Find what would stop the install before any code is written; record each under Dependencies and blockers and raise it before approval.
@@ -52,10 +62,11 @@ Find what would stop the install before any code is written; record each under D
 | Check | Where |
 |---|---|
 | Release-age gates | pnpm `minimumReleaseAge` (in minutes: `10080` is 7 days) / `minimumReleaseAgeExclude` (`pnpm-workspace.yaml`, `.npmrc`); npm `min-release-age` / `before` (`.npmrc`); uv `exclude-newer` (`pyproject.toml` `[tool.uv]`, `uv.toml`); Deno 2.9+ defaults to a 24-hour `minimumDependencyAge` (`deno.json` / `deno.jsonc`). A fresh SDK release needs a package-scoped exemption (`minimumDependencyAge.exclude` in Deno) with a removal date, or a wait until it clears the gate. |
-| Private registries and auth | `registry=` / `@scope:registry=` in `.npmrc`, `.yarnrc.yml` `npmRegistryServer`, `[[tool.uv.index]]`, `pip.conf` `index-url`, CodeArtifact login scripts (`aws codeartifact login`, `codeartifact` in `package.json` scripts or CI); Go `GOPROXY` in CI and `go env` files. The SDKs are public (npm, PyPI, proxy.golang.org); a mirror or proxy the app forces must serve them. Record the registry and how auth is obtained, never a token. |
+| Private registries and auth | `registry=` / `@scope:registry=` in `.npmrc`, `.yarnrc.yml` `npmRegistryServer`, `[[tool.uv.index]]`, `pip.conf` `index-url`, CodeArtifact login scripts (`aws codeartifact login`, `codeartifact` in `package.json` scripts or CI); Go `GOPROXY` in CI and `go env` files. The SDKs are public (npm, PyPI, proxy.golang.org, NuGet); a mirror or proxy the app forces must serve them. Record the registry and how auth is obtained, never a token. |
+| .NET dependency floors | `RudderAnalytics` 2.0.3 or later, before 3.0.0, plus the provider ranges above. Core and integrations ship at the same exact version. `NuGet.Config` / `nuget.config` package sources and `packageSourceMapping` must serve every package. Preserve central package management and lockfile settings; plan exact upgrades only. `Azure.AI.OpenAI` 2.1.0 is incompatible with OpenAI 2.6+; the supported example uses 2.9.0-beta.1. |
 | Peer ranges | the chosen SDK version's `peerDependencies` (`npm view @rudderstack/ai@<VERSION> peerDependencies`, from a scratch directory) against the app's resolved versions; a conflict is a blocker. Node.js 0.8.0 declares `@rudderstack/rudder-sdk-node >=3.0.16`: an older core SDK fails `npm install` with `ERESOLVE`, so plan its upgrade. For every planned framework upgrade, also read that exact version's own peers (`npm view <package>@<VERSION> peerDependencies`), then each forced dependency upgrade's peers: schema-library majors, provider SDK and MCP SDK floors can cascade. List every forced bump with its current and exact target version under Dependencies and blockers. |
 
-A library outside its supported range is a blocker for that integration: record it and, in the one batched round, ask whether to upgrade the library or use `recordCall` / `record_call` instead. These ranges are from `@rudderstack/ai` 0.8.0, `rudderstack-ai` 0.8.0 and `ai-sdk-go` v0.4.0; for a later release, re-read its README compatibility table and trust it over this one.
+A library outside its supported range is a blocker for that integration: record it and, in the one batched round, ask whether to upgrade the library or use `recordCall` / `record_call` / .NET `RecordCall` instead. These ranges are from `@rudderstack/ai` 0.8.0, `rudderstack-ai` 0.8.0, `ai-sdk-go` v0.4.0 and `RudderStack.AI` 0.18.0; for a later release, re-read its README compatibility table and trust it over this one.
 
 When the plan upgrades the Claude Agent SDK, record the exact SDK and bundled CLI versions, behaviour changes and a real-API smoke through a request-logging proxy under Dependencies and blockers; mocked streams alone cannot verify a CLI upgrade. Keep provider credentials and raw content out of the shared report. For a Node.js 0.1.x to 0.3 / CLI 2.1.x migration that should preserve the old behaviour, check these options against the chosen release and the app's UI:
 
@@ -81,13 +92,15 @@ Find where clients are constructed and called:
 | `litellm.completion\|litellm.acompletion` | LiteLLM |
 | Go: `openai.NewClient(` (openai-go), `anthropic.NewClient(`, `genai.NewClient(`, `bedrockruntime.NewFromConfig(\|bedrockruntime.New(` | Go provider clients |
 
+Search .NET source for `new OpenAIClient(`, `new ChatClient(`, `CompleteChatAsync`, `CompleteChatStreamingAsync`, Responses calls, `IChatClient`, `GetResponseAsync`, `GetStreamingResponseAsync`, `AsIChatClient`, `UseFunctionInvocation` and existing `AddRudderStack` / `UseRudderStack`. Trace the provider adapter underneath `IChatClient`; avoid double wrapping.
+
 Then walk callers up to the entry point and classify the surface:
 
 | Entry point found | Surface | Unit |
 |---|---|---|
-| HTTP route that a person's UI calls: `app.post(`, `router.post(`, Next.js `route.ts` `export async function POST`, Hono/Fastify routes, FastAPI `@app.post`, Django views, Flask `@app.route`, Go `http.HandleFunc(` / `mux.HandleFunc(` / chi, gin, echo routes, WebSocket/SSE handlers | `chat` | one interaction per user turn |
+| HTTP route that a person's UI calls: `app.post(`, `router.post(`, Next.js `route.ts` `export async function POST`, Hono/Fastify routes, FastAPI `@app.post`, Django views, Flask `@app.route`, Go `http.HandleFunc(` / `mux.HandleFunc(` / chi, gin, echo routes, WebSocket/SSE handlers; ASP.NET Core `MapPost`, controller actions, SignalR hubs | `chat` | one interaction per user turn |
 | Slack bot handler answering a person who waits for the answer | `chat` | one interaction per user turn |
-| Cron or scheduler (`node-cron`, `cron.schedule`, `@Cron`, `APScheduler`, `celery beat`, `schedule.every`, GitHub Actions `schedule:`), queue consumer (`bullmq Worker`, `sqs`, `kafka` consumer, `celery @task`, `rq`), webhook route called by another system, Lambda / Cloud Function `handler`, CLI script `if __name__ == "__main__"` / `bin/` scripts / Go `cmd/` binaries, Slack messages from other bots or workflow automations with no person waiting | `background` | one task per job or run (`aiTask` / `ai_task`) |
+| Cron or scheduler (`node-cron`, `cron.schedule`, `@Cron`, `APScheduler`, `celery beat`, `schedule.every`, GitHub Actions `schedule:`), queue consumer (`bullmq Worker`, `sqs`, `kafka` consumer, `celery @task`, `rq`), webhook route called by another system, Lambda / Cloud Function `handler`, CLI script `if __name__ == "__main__"` / `bin/` scripts / Go `cmd/` binaries, Slack messages from other bots or workflow automations with no person waiting; .NET `BackgroundService`, `IHostedService`, queue consumers and console `Main` | `background` | one task per job or run (`aiTask` / `ai_task`) |
 | A UI call that fires on page load or render without a typed prompt (suggestions, summaries, auto-titles) | `background` | one task per call (`trigger_source: user`) |
 | A one-shot feature a person triggers with a click: generate, suggest, autofill or prefill, summarize, rewrite, translate, fix, and the structured-output routes behind them (`generateObject(`, `response_format`, `.parse(`, `with_structured_output(`, tool-forced JSON) | `chat` (one-shot) | one interaction per click, `input_method: button`, `conversation_id` = the interaction ID; plus its accept, edit, reject, regenerate and stop handlers |
 | An HTTP route used by another service rather than a person | chat if a person waits for the answer, else background; ask in the one batched round (SKILL.md step 2.5) only when the code cannot tell | |
@@ -139,9 +152,11 @@ Mobile apps: search `Podfile`, `Package.swift`, `build.gradle*`, `pubspec.yaml` 
 | Server RudderStack client (Node.js) | `@rudderstack/rudder-sdk-node`, `new Analytics(` with a write key |
 | Server RudderStack client (Python) | `rudder-sdk-python`, `rudderstack.analytics`, `rudder_analytics.write_key`, `Client(write_key=` |
 | Server RudderStack client (Go) | `github.com/rudderlabs/analytics-go/v4`, `analytics.NewWithConfig(` / `analytics.New(` |
-| Env var names for the key and URL | the identifier passed to the client (`process.env.X`, `os.environ["X"]`, `os.Getenv("X")`): record the variable NAME only |
+| Server RudderStack client (.NET) | `RudderAnalytics` PackageReference/PackageVersion, `IRudderAnalyticsClient`, `new RudderClient(`, `RudderAnalytics.Initialize`, `RudderAnalytics.Client`; existing `RudderStack.AI` packages and `RudderStackAI.Configure` |
+| Env var names for the key and URL | the identifier passed to the client (`process.env.X`, `os.environ["X"]`, `os.Getenv("X")`, `Environment.GetEnvironmentVariable("X")`, `IConfiguration["X"]`): record the variable NAME only |
 | Privacy or data-handling doc | `PRIVACY*`, `docs/*privacy*`, `docs/*data*`, a telemetry or analytics section in README: it must list the new fields |
 | Config and flags library | how the app reads flags (env, `config`, `convict`, LaunchDarkly, `pydantic-settings`, `viper`) and whether it reloads at runtime: the two switches use it |
+| Hand-built AI events (.NET) | `.Track(` / `RudderAnalytics.Track(` and generated emitters; compare the same event names and properties below |
 | Hand-built AI events | `track(` / `.track(` calls whose event name or properties mention `ai`, `llm`, `gpt`, `chat`, `prompt`, `completion`, `answer`, `assistant`, `turn`, `message`, `tokens`, `model`, `cost`, `feedback`, `agent`, `tool`, `run`, `job`, `executor`, `handoff`, `hitl`, `ask_human`, `credit`, `billing`, `instruction`, `generate`, `suggestion`, `confidence`; Segment/PostHog `capture(` calls with the same. Drop matches with no model behind them (auth tokens, payroll runs, CI jobs) |
 | Generated emitters | schema-first events built from protobuf, JSON Schema, Avro or a tracking-plan catalog (versioned names such as `message.CompletedV1`, generated `track*` / `emit*` functions or event classes): search the schema files and the generated module, not only `track(` calls |
 | AI events sent without a supported SDK | RudderStack Java, Ruby or PHP SDKs (`rudder` in `pom.xml`, `build.gradle*`, `Gemfile`, `composer.json`) and raw HTTP posts to the data plane (`/v1/track`, `/v1/batch`) that carry the names above: each sender is a surface with `status: unsupported` and the reason (language or raw HTTP); the spec-only path (SKILL.md step 2.7) applies |
@@ -161,6 +176,7 @@ For a tracing tool, find how the current trace ID is read (`langfuse.getCurrentT
 | `@modelcontextprotocol/server` 2.x | `new McpServer(` from `@modelcontextprotocol/server`, often in a factory passed to `createMcpHandler(` / `serveStdio(` | as above | `>=2.0.0 <3.0.0`; also 2026-07-28 |
 | Python `mcp` 2.x | `MCPServer(` from `mcp.server.mcpserver`, `Server(` from `mcp.server.lowlevel` | `@server.tool()`, `@server.resource(`, `@server.prompt(` | yes; also 2026-07-28 |
 | Python `mcp` 1.x | `FastMCP(` from `mcp.server.fastmcp`, the 1.x `Server(` from `mcp.server.lowlevel` | `@mcp.tool()` (name = function name unless `name=`) | `>=1.30.0`; protocol up to 2025-11-25 |
+| .NET official `ModelContextProtocol` | `AddMcpServer()`, ASP.NET Core `MapMcp`, `WithHttpTransport` / stdio registration | `WithTools<T>`, resources and prompts | 2.0.0 or later, before 3.0.0; `WithRudderStack`; request-context injection requires explicit `Enabled = true` |
 | Python standalone `fastmcp` | `FastMCP(` from `fastmcp` | `@mcp.tool()` | no: `blocked` |
 | Go `github.com/modelcontextprotocol/go-sdk` | `mcp.NewServer(` | `mcp.AddTool(server, &mcp.Tool{Name: "name"`, `server.AddResource(`, `server.AddPrompt(` | v1.8.0; also 2026-07-28 |
 | Go `github.com/mark3labs/mcp-go` | `server.NewMCPServer(` | `s.AddTool(mcp.NewTool("name"` | v0.55.1 or later; 2026-07-28 on v1.x only |
