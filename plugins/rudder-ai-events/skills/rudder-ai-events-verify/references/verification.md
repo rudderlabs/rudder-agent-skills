@@ -13,7 +13,7 @@ Three equivalent commands: the same flags, the same output lines, the same exit 
 | Runtime | Check | What changes |
 |---|---|---|
 | Node.js 24+ | `npx -y @rudderstack/ai@<VERSION> check events.jsonl [flags]` | `npx -y @rudderstack/ai@<VERSION> what-changes before.jsonl events.jsonl` |
-| Python 3.12+ | `uv run --no-project -p 3.12 --with "rudderstack-ai[check]==<VERSION>" python -m rudderstack.ai.check events.jsonl [flags]` (or `pip install "rudderstack-ai[check]==<VERSION>"` in a 3.12 virtualenv) | the same with `python -m rudderstack.ai.check what-changes before.jsonl events.jsonl` |
+| Python 3.12+ | `uv run --no-project -p 3.12 --with "rudderstack-ai[check]==<VERSION>" python -m rudderstack.ai.check events.jsonl [flags]` | the same with `python -m rudderstack.ai.check what-changes before.jsonl events.jsonl` |
 | Go | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.4.0 events.jsonl [flags]` | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.4.0 what-changes before.jsonl events.jsonl` |
 
 Deno and browser-only repos use any available checker above at an exact published version; record it in the report and keep checker dependencies outside the browser repo. Deno recorder tests run under the repo's own `deno test`.
@@ -29,7 +29,8 @@ Choose one and record it in the report:
 | App has | Use |
 |---|---|
 | A test runner that can call its routes or job functions (supertest, `TestClient`, Django test client, pytest, `go test`, .NET `dotnet test`) | A, as a new test or a harness |
-| No tests, or a script/cron job, or routes that are hard to call in-process | B |
+| No in-process route/job tests, using non-streaming OpenAI Chat Completions or Anthropic Messages | B |
+| Responses, streaming or another provider | A with suitable provider fixtures |
 | A RudderStack development source | C, after A or B passes |
 
 Drive, per planned surface (skip what the app does not have):
@@ -66,7 +67,7 @@ Node.js, Python and Go recorders record every `track`, `identify`, `page`, `scre
 
 ### B. Mock data plane and mock model (no code changes)
 
-Runs the app as is, with its real RudderStack client and real provider SDK pointed at localhost.
+Supports only non-streaming OpenAI Chat Completions (`/v1/chat/completions`) and Anthropic Messages (`/v1/messages`). Responses, streams and other providers use A with suitable fixtures. Runs the app with its real RudderStack client and supported provider SDK pointed at localhost.
 
 1. Start it in the background (Python 3, standard library only): `python3 <skill dir>/scripts/mock_server.py <port> <scratch>/events.jsonl`, resolving `<skill dir>` from this loaded skill. Use port 8787 for the URLs below.
 2. Run the app from its usual working directory (static files and relative paths depend on it), with variables set for that command only, never in `.env`. Without a `cd`, use the package manager's directory flag: `env NAME=value ... npm --prefix <repo> start`, `env NAME=value ... uv --directory <repo> run python -m <module>`, `env NAME=value ... go -C <repo> run ./cmd/<app>`, `env NAME=value ... dotnet run --project <repo>/<project>.csproj --no-launch-profile` (.NET: preserve the app's working directory). Variables:
@@ -215,7 +216,7 @@ npx -y @rudderstack/ai@<VERSION> what-changes before.jsonl events.jsonl
 | Identity | browser/server copies share the planned account and group context; Slack Connect feedback retains the answer's `team.id`, not the rater's home team; chat events carry the planned `userId` and, with cookies, `anonymousId` and `context.sessionId`; background events have no `userId` and carry `account_id` / `on_behalf_of` where planned |
 | Content | no `prompt_text`, `response_text` or `feedback_text` unless the plan turns capture on; inspect tracking-plan declarations too: no `prompt_text` / `response_text` with capture off; `intent_summary` only when the plan's classifier sets `intent_summary: true` (the checker does not gate it on capture) |
 | Counted once | no call reported by two integrations (one final answer per turn, not one per model call; multiple `paused` answers may precede it under the same `interaction_id`, each with segment totals; the final answer adds `pause_count` and `total_paused_ms`); browser copies carry `source: client` and no generation details (model, tokens, cost, `trace_id`) |
-| Client copies | answer copies follow committed render, including hydrated history; first render includes question/approval cards; final status matches the server or is omitted when unavailable (`incomplete`, `blocked` and `paused` are client statuses too, never mapped to `error`); every chat entry point (each `feature` with a chat UI) sends copies, checked one by one; live and refreshed cards retain the turn ID; panel/actions send while the switch is unknown and stop only when known off; prompt and answer copies use the same switch snapshot from turn start; stale session completions are discarded; external links and enum normalisation are exercised. Unless the plan opts out: each driven turn started with the switch unknown or on has a client prompt and answer copy (one per rendered paused or final segment, all under the same IDs), and each feedback click while unknown or on both a server and a client `ai_user_action`; a click-through is a client `ai_user_action` with `clicked_through` and no URL |
+| Client copies | answer copies follow committed render, including hydrated history; first render includes question/approval cards; final status matches the required terminal-status response contract (`incomplete`, `blocked` and `paused` are client statuses too, never mapped to `error`); every chat entry point (each `feature` with a chat UI) sends copies, checked one by one; live and refreshed cards retain the turn ID; panel/actions send while the switch is unknown and stop only when known off; prompt and answer copies use the same switch snapshot from turn start; stale session completions are discarded; external links and enum normalisation are exercised. Unless the plan opts out: each driven turn started with the switch unknown or on has a client prompt and answer copy (one per rendered paused or final segment, all under the same IDs), and each feedback click while unknown or on both a server and a client `ai_user_action`; a click-through is a client `ai_user_action` with `clicked_through` and no URL |
 | Background | guards that skip model work open no task and send no answer; one final `ai_response_received` per run and per planned child task (plus paused segments), optional `ai_task_started` once on a new run and never on resume, with `trigger: system`, `task_name`, `trigger_source`; children carry the parent's ID as `parent_interaction_id`; a parent with zero tokens is expected when all calls happen in children |
 | Extra properties | each planned `surfaces[].extra_properties` value matches its source on successful and failed answers, including app-detected failures; finalized before the automatic end |
 | App-detected failures | drive every reachable non-success path through the real entry point (stop before commit, zero messages/cards, non-throwing failed result); a failure the app catches and returns from reports `error`, `timeout`, `cancelled` or `incomplete` with an `error_type`, never `success` (`--failed-interaction`) |
@@ -278,7 +279,7 @@ Run before a legacy turn-off, on at least two days of production data on the shi
 | No `client_name` on MCP events | check initialize `clientInfo` available to the instance, per-call `_meta` clientInfo and the planned `resolveClient` / `resolve_client` / `ClientInfo`; `mcp_stateless_no_client` applies only with no usable source |
 | `request_context` in `argument_keys`, or a tool fails on it | with request context off, the wrapper passes a client-sent value untouched: expected in `argument_keys`, and the tool may reject it; when enabled, the tool already declares its own argument (the wrapper leaves it alone), or the server is on an unsupported MCP SDK |
 | `tool_breakdown` MCP entries without `mcp_server` | OpenAI Agents SDK tracing is off: the server name comes from its function spans |
-| No `mcp_event_delivered` | the delivery had no `subscription_id` or `event_id` and was dropped (one warning per process); Node.js and Python send a missing `event_name` as `unknown`, Go drops it too |
+| No `mcp_event_delivered` | the delivery had no `subscription_id` or `event_id` and was dropped (one warning per process); Node.js, Python and Go send a missing `event_name` as `unknown` |
 | `mcp_tool_called` not joined to an answer | the calling agent sends no `_meta` `com.rudderstack/interaction_id` (expected for hosted MCP tools) |
 | Several `mcp_client_seen` for one client | several server processes or a restart (state is per server name, per process) |
 | MCP counters or `mcp_client_seen` shared across endpoints | two endpoints wrapped with the same server name: give each its own |

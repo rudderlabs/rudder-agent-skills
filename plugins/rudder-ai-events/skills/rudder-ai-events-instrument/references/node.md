@@ -341,18 +341,17 @@ From 0.7.0, `flush()` and `shutdown()` drain the app's own client too, so its `f
 configure({
   eventRules: {
     tools: {
-      save_memory: 'memory_captured',
       create_ticket: {
         event: 'ticket_created',
         properties: (args) => ({ priority: (args as { priority?: string })?.priority }),
-        // when: result_seen in the plan -> add: when: (_args, result) => result !== undefined,
+        when: (_args, result) => (result as { created?: boolean } | undefined)?.created === true,
       },
     },
   },
 });
 ```
 
-Names starting with `ai_` or `mcp_` throw. If `properties()` throws or its output takes the event over 30,000 bytes, the event is sent without it. `when: always` needs no `when` function. Results reach a rule only when the app sends the tool result back to the model inside the same `aiInteraction`; an app that never executes the tool gets the event with `tool_status: "unknown"`.
+Names starting with `ai_` or `mcp_` throw. If `properties()` throws or its output takes the event over 30,000 bytes, the event is sent without it. Read-only rules with `when: always` need no predicate; write rules use the plan's success predicate. Results reach a rule only when the app sends the tool result back to the model inside the same `aiInteraction`; an app that never executes the tool gets the event with `tool_status: "unknown"`.
 
 ## 9. Classifier (`spec.config.labels_set_by: classifier`)
 
@@ -478,12 +477,13 @@ const handler = createMcpHandler(buildServer);
 Per surface, a server-side test that drives the entry point with the app's existing model mock and asserts the captured events through a stub client:
 
 ```ts
-import { configure, flush, type TrackMessage } from '@rudderstack/ai';
+import { flush, type TrackMessage } from '@rudderstack/ai';
 
 const events: TrackMessage[] = [];
-beforeEach(() => {
+beforeEach(async () => {
   events.length = 0;
-  configure({ analytics: { track: (m) => void events.push(m) } });
+  // App test hooks: replace the client factory before startup configures switches and SDK.
+  app = await startApp({ analyticsFactory: () => ({ track: (m: TrackMessage) => void events.push(m) }) });
 });
 
 it('sends one answer per chat turn', async () => {

@@ -5,7 +5,7 @@ Events carry `context.wrapperLibrary.name: ai-sdk-go`. The root module (package 
 | Needs | |
 |---|---|
 | Go | the `go` line of the pinned version's `go.mod` (v0.6.0: `go 1.26.10`), for the root module and every integration module |
-| RudderStack client | `github.com/rudderlabs/analytics-go/v4` v4.3.1+, the app's existing one or a new one |
+| RudderStack client | `github.com/rudderlabs/analytics-go/v4` v4.5.1+, the app's existing one or a new one |
 | Model clients | `github.com/openai/openai-go/v3` v3.70.0+, `github.com/anthropics/anthropic-sdk-go` v1.78.0+, `google.golang.org/genai` v1.72.0+, `github.com/aws/aws-sdk-go-v2/service/bedrockruntime` v1.63.1+; anything else through `RecordCall` |
 | MCP servers | `github.com/modelcontextprotocol/go-sdk` v1.8.0 (`rudderstackai.WrapMCPServer`) or `github.com/mark3labs/mcp-go` v0.55.1+, tested through v1.2.1 (`ruddermcpgo.WrapServer`) |
 
@@ -90,7 +90,7 @@ func (lazyClient) Flush(ctx context.Context) error {
 // rudderstackai.WithAnalytics(lazyClient{})
 ```
 
-`Configure` changes only the options passed and returns an error for an invalid one (changing nothing). `WrapMCPServer` / `ruddermcpgo.WrapServer` take their own options; `WithSampleRates` applies to their events; other `Configure` options do not apply to them.
+`Configure` changes only the options passed and returns an error for an invalid one (changing nothing). `WrapMCPServer` / `ruddermcpgo.WrapServer` take their own options; `WithSampleRates` and global content capture apply to their events. MCP `CaptureContent: false` inherits global capture; disable it explicitly per server with `ContentCapture: &rudderstackai.ContentCapture{Default: rudderstackai.Ptr(false)}`. Other configuration uses the wrapper options.
 
 Only the v0.4 options the plan enables (check the returned error):
 
@@ -236,7 +236,7 @@ rudderstackai.TrackAction(ctx, rudderstackai.TrackActionOptions{
 })
 ```
 
-`InteractionID` and `ConversationID` are required; skip the call when they are missing or not UUIDs. With `client_events.opt_out: [server_feedback]`, keep the call and set `WithServerFeedback(false)` once.
+`ConversationID` must be nonempty (e.g. `thread-42`); it need not be a UUID. `InteractionID` must be nonempty; validate a browser-supplied interaction ID separately as a UUID, preserving trusted app IDs. Skip only invalid or missing required IDs. With `client_events.opt_out: [server_feedback]`, keep the call and set `WithServerFeedback(false)` once.
 
 App-enforced limits: `rudderstackai.TrackLimitReached(ctx, rudderstackai.TrackLimitReachedOptions{LimitType: "credits", Feature: "support_bot"})`; provider rate limits remain answer errors. Preset feedback choices go in `ActionDetails["feedback_reasons"]`, scope in `ActionDetails["feedback_scope"]` (`interaction`, `conversation`, `feature`).
 
@@ -297,7 +297,10 @@ From v0.3.0, `Flush(ctx)` and `Shutdown(ctx)` drain the app's client too: when t
 ```go
 err := rudderstackai.Configure(
 	rudderstackai.WithEventRules(rudderstackai.EventRules{Tools: map[string]rudderstackai.ToolEventRule{
-		"create_ticket": {Event: "ticket_created"},
+		"create_ticket": {Event: "ticket_created", When: func(_ map[string]any, result any) bool {
+			obj, ok := result.(map[string]any)
+			return ok && obj["created"] == true
+		}},
 	}}),
 	rudderstackai.WithClassifier(&rudderstackai.ClassifierOptions{
 		Client:  rudderanthropic.ClassifierClient(anthropic.NewClient(), "claude-haiku-4-5"), // the app's own client and key
@@ -437,10 +440,9 @@ func (r *recorder) Flush() error { return nil } // else Flush logs client_outdat
 
 func TestChatSendsOneAnswer(t *testing.T) {
 	rec := &recorder{}
-	if err := rudderstackai.Configure(rudderstackai.WithAnalytics(rec)); err != nil {
-		t.Fatal(err)
-	}
-	chatHandler(httptest.NewRecorder(), httptest.NewRequest("POST", "/chat", strings.NewReader(`{"message":"hi","conversation_id":"c1"}`)))
+	// App test hook: inject the factory before startup configures switches and SDK.
+	handler := startTestApp(t, func() analytics.Client { return rec })
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/chat", strings.NewReader(`{"message":"hi","conversation_id":"c1"}`)))
 	rudderstackai.Flush(context.Background())
 	var answers []analytics.Track
 	for _, e := range rec.events {

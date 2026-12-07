@@ -1,7 +1,7 @@
 ---
 name: rudder-ai-events-setup
 description: "Onboards an app to RudderStack AI events, including moving existing RudderStack LLM, chat or agent events to them: discovers chat, agent, browser and MCP surfaces and drafts ai-events.md. Use when adding @rudderstack/ai, rudderstack-ai, ai-sdk-go or RudderStack.AI, or replacing custom AI tracking."
-allowed-tools: "Bash(rg *), Bash(grep *), Bash(node --version), Bash(deno --version), Bash(python3 --version), Bash(uv run python --version), Bash(*/.venv/bin/python --version), Bash(go version), Bash(dotnet --version), Bash(dotnet --list-runtimes), Bash(curl -fsS https://api.nuget.org/v3-flatcontainer/*), Bash(npm view *), Bash(pip index versions *), Bash(go list -m *), Bash(git status), Bash(git fetch *), Bash(git log *), Bash(git rev-parse *), Bash(git branch *), Read, Write, Edit, Glob, Grep"
+allowed-tools: "Bash(rg *), Bash(grep *), Bash(node --version), Bash(deno --version), Bash(python3 --version), Bash(*/.venv/bin/python --version), Bash(go version), Bash(dotnet --version), Bash(dotnet --list-runtimes), Bash(curl -fsS https://api.nuget.org/v3-flatcontainer/*), Bash(npm view *), Bash(pip index versions *), Bash(go list -m *), Bash(git status), Bash(git fetch *), Bash(git log *), Bash(git rev-parse *), Bash(git branch --show-current), Bash(git branch --list), Read, Write, Edit, Glob, Grep"
 ---
 
 # RudderStack AI Events Setup

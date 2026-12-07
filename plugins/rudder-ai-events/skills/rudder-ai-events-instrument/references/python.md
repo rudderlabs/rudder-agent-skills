@@ -186,9 +186,13 @@ def chat(body: ChatRequest, request: Request, user: User = Depends(current_user)
 Streaming responses keep the interaction open until the stream ends:
 
 ```python
+from openai import AsyncOpenAI
+from rudderstack.ai.openai import wrap_openai
+
+async_client = wrap_openai(AsyncOpenAI())
 with ai_interaction(user_id=user.id, conversation_id=body.chat_id) as interaction:
     async def tokens():
-        stream = await client.chat.completions.create(model=MODEL, messages=messages, stream=True)
+        stream = await async_client.chat.completions.create(model=MODEL, messages=messages, stream=True)
         async for chunk in stream:
             if chunk.choices and chunk.choices[0].delta.content:
                 yield chunk.choices[0].delta.content
@@ -303,11 +307,10 @@ From 0.7.0, `flush()` and `shutdown()` drain the app's own client too, so its `f
 rudderstack.ai.configure(
     event_rules={
         "tools": {
-            "save_memory": "memory_captured",
             "create_ticket": rudderstack.ai.ToolRule(
                 event="ticket_created",
                 properties=lambda args, result: {"priority": (args or {}).get("priority")},
-                # when: result_seen in the plan -> add: when=lambda args, result: result is not None,
+                when=lambda args, result: isinstance(result, dict) and result.get("created") is True,
             ),
         }
     },
@@ -417,9 +420,10 @@ class StubClient:
         self.events.append(kwargs)
 
 
-def test_chat_sends_one_answer(client):  # the app's own test client fixture
+def test_chat_sends_one_answer():
     stub = StubClient()
-    rudderstack.ai.configure(analytics=stub)
+    # App test hook: replace its factory before startup configures switches and SDK.
+    client = start_test_app(analytics_factory=lambda: stub)
     client.post("/chat", json={"message": "hi", "conversation_id": "c1"})
     rudderstack.ai.flush()
     answers = [e for e in stub.events if e["event"] == "ai_response_received"]

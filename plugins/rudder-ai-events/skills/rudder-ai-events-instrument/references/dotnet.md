@@ -190,7 +190,7 @@ RudderStackAI.Configure(o =>
 {
     o.EventRules = new Dictionary<string, ToolEventRule>
     {
-        ["create_ticket"] = new("ticket_created"),
+        ["refund_order"] = refundRule, // success predicate below; define it before Configure
     };
     o.Prices = new Dictionary<string, ModelPrice>
     {
@@ -266,11 +266,7 @@ builder.Services.AddMcpServer()
             UserId = request.User?.FindFirst("sub")?.Value,
             AccountId = request.User?.FindFirst("account_id")?.Value,
         });
-        o.RequestContext = new McpRequestContextOptions
-        {
-            Enabled = true, Intents = ["lookup_order", "create_ticket"], // only when planned
-        };
-        // o.EventRules = new Dictionary<string, ToolEventRule> { ["create_ticket"] = new("ticket_created") };
+        // o.EventRules = new Dictionary<string, ToolEventRule> { ["refund_order"] = refundRule };
         // o.FeedbackRequests = new McpFeedbackRequestOptions { Capabilities = ["bulk_export"] };
     });
 var app = builder.Build();
@@ -280,6 +276,15 @@ finally { await RudderStackAI.ShutdownAsync(); }
 ```
 
 Configure analytics first (section 2). Preserve auth middleware and resolve identity only from verified claims. For stdio, preserve the app's stdio transport registration and `Transport = "stdio"`; it has no HTTP claims or headers, so use the app's identity resolver. No auth defaults to `ai_system`. Request context is off by default in .NET; enable it explicitly when the approved plan calls for injected intents. Raw arguments, results and User-Agent headers are never automatically emitted.
+
+Opt-in example, inside `WithRudderStack`, only for a plan meeting setup's request-context restrictions:
+
+```csharp
+o.RequestContext = new McpRequestContextOptions
+{
+    Enabled = true, Intents = ["lookup_order", "create_ticket"],
+};
+```
 
 Native elicitation is tracked; `server.ElicitWithRudderStackAsync(parameters, ct)` also records locally rejected elicitation. `FeedbackRequests` adds `submit_feedback`, emitting `mcp_feedback_submitted`; the deprecated `CapabilityRequests` adds `request_capability`, and the two cannot coexist. Experimental MCP Events use `McpEvents`, `TrackMcpEventSubscription` and `WrapMcpEventSender` only when planned. An outbound MCP caller supplies `com.rudderstack/interaction_id` in `_meta` itself; no .NET client wrapper adds it.
 
