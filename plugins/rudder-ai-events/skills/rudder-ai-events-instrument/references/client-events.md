@@ -87,12 +87,11 @@ try {
   const data = response.ok ? await response.json() : await response.json().catch(() => ({}));
   conversationId = data.conversationId ?? conversationId;
   interactionId = data.interactionId ?? interactionId;
-  status = data.responseStatus; // required terminal backend status mapped to the client schema
+  status = clientResponseStatus(data.response_status ?? data.responseStatus); // required terminal backend status
   if (!response.ok) {
-    status = 'error';
+    if (data.response_status == null && data.responseStatus == null) status = 'error';
     errorKind = response.status >= 500 ? 'http_5xx' : 'http_4xx';
   } else {
-    status = clientResponseStatus(data.response_status ?? status);
     render(data); // the app's existing rendering
   }
 } catch (err) {

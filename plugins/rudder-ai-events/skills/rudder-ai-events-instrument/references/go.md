@@ -388,7 +388,7 @@ if err != nil {
 - `RequestContext` is off by default; opt in with `RequestContext: rudderstackai.RequestContextOptions{Enabled: true, Intents: []string{"debug_delivery", "build_audience"}}`. `Disabled` was removed; `Intents`, `DisableUserSentiment` and `CaptureContent` alone do not enable it. When enabled, the wrapper adds `request_context` to each tool schema and strips it before the tool runs (a tool that declares its own argument keeps it), recording `intent` (from the list, plus `other`) and `user_sentiment`. When off, it adds nothing to `tools/list` and passes a client-sent `request_context` to the tool untouched. `CaptureContent: true` adds `call_reason` when request context is enabled, and `capability_detail` for an `other` `request_capability` call whenever `CapabilityRequests` is set, even with request context off; both are masked and capped at 200 characters.
 - Elicitation: `rudderstackai.Elicit(ctx, req.Session, params)` instead of `session.Elicit`, so clients without elicitation support are recorded too.
 - State is per server name, per process: give each distinct server its own name; servers rebuilt per request under one name share it.
-- A declared tool event is still sent when the call fails input validation, with `tool_status: error`.
+- Failed or invalid calls send `mcp_tool_called` with `tool_status: error` and `error_type`. The SDK evaluates event-rule predicates on failed calls too; declared mutation events follow only when the result confirms success and the predicate passes.
 
 ## 12. MCP server on mcp-go: `ruddermcpgo.WrapServer`
 
