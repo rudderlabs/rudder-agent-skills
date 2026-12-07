@@ -26,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-ai-events` 0.0.11** — fixes browser status contracts, Python streaming
+  and Go feedback/capture guidance. Approval preserves unresolved identity questions;
+  four-section plans include required test infrastructure and reuse approved pins.
+  Verification covers finalization paths and exercised models, with advanced audits
+  loaded on demand. .NET remains INCOMPLETE without a compatible checker.
+
 - **`rudder-ai-events` 0.0.10** — added production fill-rate audits against legacy
   calls, stateless MCP per-call account and client-info planning, follow-up
   tickets for accepted trade-offs, tool-result error classification and
