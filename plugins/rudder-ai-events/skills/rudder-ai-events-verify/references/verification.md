@@ -10,24 +10,24 @@ Checker/runtime selection and older-SDK handling: §1. The mock server is Python
 
 Checkers and recorders ship with Node.js/Python SDKs 0.9.0+ and Go v0.5.1+; .NET has a Track-only recorder and a separate checker tool. For an older non-.NET SDK, resolve an exact published checker pin in scratch and import its Recorder there. The four checkers use the same flags, output lines and exit codes (0 pass, 1 a check failed, 2 bad usage or an unreadable file). They accept 0.3.0 and 0.4.0 captures; v0.4 events must carry 0.4.0 fields only when the plan pins a v0.4 SDK. Each validates against its bundled spec and browser-event schemas, so no schema download is needed. Use the checker matching the app's runtime, at the plan's SDK version or an exact latest published version from scratch for an older non-.NET SDK.
 
-.NET checker selection: use `RudderStack.AI.Check` 0.19.0 (the minimum tool release), independently of the app's planned exact `RudderStack.AI` core/integration versions (0.18.0 or later); do not upgrade app packages to match the checker. Run .NET captures with the .NET checker, without depending on Node.js/Python/Go releases accepting `ai-sdk-dotnet`.
+.NET checker selection: use `RudderStack.AI.Check` 0.19.1 (the minimum tool release), independently of the app's planned exact `RudderStack.AI` core/integration versions (0.18.0 or later); do not upgrade app packages to match the checker. Run .NET captures with the .NET checker, without depending on Node.js/Python/Go releases accepting `ai-sdk-dotnet`.
 
 | Runtime | Check | What changes |
 |---|---|---|
 | Node.js 24+ | `npx -y @rudderstack/ai@<VERSION> check events.jsonl [flags]` | `npx -y @rudderstack/ai@<VERSION> what-changes before.jsonl events.jsonl` |
 | Python 3.12+ | `uv run --no-project -p 3.12 --with "rudderstack-ai[check]==<VERSION>" python -m rudderstack.ai.check events.jsonl [flags]` | the same with `python -m rudderstack.ai.check what-changes before.jsonl events.jsonl` |
 | Go | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.4.0 events.jsonl [flags]` | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.4.0 what-changes before.jsonl events.jsonl` |
-| .NET 10 SDK | `dnx RudderStack.AI.Check@0.19.0 check events.jsonl [flags]` | `dnx RudderStack.AI.Check@0.19.0 what-changes before.jsonl events.jsonl` |
+| .NET 10 SDK | `dnx RudderStack.AI.Check@0.19.1 check events.jsonl [flags]` | `dnx RudderStack.AI.Check@0.19.1 what-changes before.jsonl events.jsonl` |
 
 Deno and browser-only repos use any available checker above at an exact published version; record it in the report and keep checker dependencies outside the browser repo. Deno recorder tests run under the repo's own `deno test`.
 
-On .NET 10, `dnx` runs the pinned tool without installing it in the app; for non-interactive runs use `dnx RudderStack.AI.Check@0.19.0 --yes check events.jsonl [flags]` or `dnx RudderStack.AI.Check@0.19.0 --yes what-changes before.jsonl events.jsonl`. Where `dotnet tool exec` is available, the equivalent commands are `dotnet tool exec RudderStack.AI.Check@0.19.0 -- check events.jsonl [flags]` and `dotnet tool exec RudderStack.AI.Check@0.19.0 -- what-changes before.jsonl events.jsonl` ([package/version syntax](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-exec)).
+On .NET 10, `dnx` runs the pinned tool without installing it in the app; for non-interactive runs use `dnx RudderStack.AI.Check@0.19.1 --yes check events.jsonl [flags]` or `dnx RudderStack.AI.Check@0.19.1 --yes what-changes before.jsonl events.jsonl`. Where `dotnet tool exec` is available, the equivalent commands are `dotnet tool exec RudderStack.AI.Check@0.19.1 -- check events.jsonl [flags]` and `dotnet tool exec RudderStack.AI.Check@0.19.1 -- what-changes before.jsonl events.jsonl` ([package/version syntax](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-exec)).
 
-On .NET 8/9, create the local tool manifest in the scratch directory, never in the app repo (reuse it if it already exists), install the exact tool pin, confirm `.config/dotnet-tools.json` records `rudderstack.ai.check` version `0.19.0` before each run, then run both commands from that directory:
+On .NET 8/9, create the local tool manifest in the scratch directory, never in the app repo (reuse it if it already exists), install the exact tool pin, confirm `.config/dotnet-tools.json` records `rudderstack.ai.check` version `0.19.1` before each run, then run both commands from that directory:
 
 ```sh
 dotnet new tool-manifest
-dotnet tool install RudderStack.AI.Check --version 0.19.0
+dotnet tool install RudderStack.AI.Check --version 0.19.1
 dotnet tool run rudderstack-ai-check -- check events.jsonl [flags]
 dotnet tool run rudderstack-ai-check -- what-changes before.jsonl events.jsonl
 ```
