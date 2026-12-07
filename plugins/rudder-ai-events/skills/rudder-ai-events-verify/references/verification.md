@@ -328,4 +328,4 @@ GROUP BY server_name, tool_status, error_type
 ORDER BY server_name, tool_status, error_type;
 ```
 
-Report observed gaps against the plan and the paired legacy fields. Every accepted trade-off gets a follow-up ticket with owner and acceptance criteria, linked from the plan; a Known limits row alone is insufficient. No production access or deployment yet: report the audit as not verified and record its follow-up ticket.
+Report observed gaps against the plan and the paired legacy fields. Every accepted trade-off gets a follow-up ticket linked only from the plan's `## Known limits`; a limit row alone is insufficient. Keep the owner and acceptance criteria in the ticket, not the plan. No production access or deployment yet: report the audit as not verified and record its follow-up ticket link only in the plan's `## Known limits`.

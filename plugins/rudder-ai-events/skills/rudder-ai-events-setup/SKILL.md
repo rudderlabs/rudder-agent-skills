@@ -82,7 +82,7 @@ Hand off to `rudder-ai-events-instrument` with the approved plan, then to `rudde
 
 ## Known limits
 
-Tell the user the ones that apply before approval; record them in the plan's Known limits section and in Config `known_limits` by id. The list, with ids: `references/ai-events-md.md`, "Known limit ids".
+Tell the user the ones that apply before approval; record them in the plan's Known limits section and in Config `known_limits` by id. Every accepted trade-off gets a follow-up ticket linked only in the plan's `## Known limits`; keep the owner and acceptance criteria in the ticket, not the plan. The list, with ids: `references/ai-events-md.md`, "Known limit ids".
 
 ## Credential Security
 

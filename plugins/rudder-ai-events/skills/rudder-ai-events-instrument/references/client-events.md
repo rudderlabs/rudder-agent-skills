@@ -114,7 +114,7 @@ One-shot features (generate, suggest, autofill, rewrite, fix; `conversation_id_s
 
 A chat API on another origin needs `credentials: 'include'` (and CORS that allows credentials) for the cookies to arrive.
 
-Chat-response switch: replace the helper's `AI_EVENTS_ON` declaration with `let AI_EVENTS_ON` and use this submit variant. Send panel and action events immediately while unknown, preserving their originating turn and context; a panel-only visit may never receive the switch. Read it on success and error responses; an absent field retains the latest known value. Capture the switch at turn start and use it for both prompt and answer copies, including paused segments; response updates apply to later turns and panel/action events.
+Chat-response switch: replace the helper's `AI_EVENTS_ON` declaration with `let AI_EVENTS_ON` and use this submit variant. Send panel and action events immediately while unknown, preserving their originating turn and context; a panel-only visit may never receive the switch. Read it on success and error responses; an absent field retains the latest known value. Capture the boolean send decision at turn start (unknown or on sends) and use it for both prompt and answer copies, including paused segments; response updates apply to later turns and panel/action events.
 
 ```js
 let interactionId = crypto.randomUUID();
@@ -124,7 +124,7 @@ const promptCopy = {
   prompt_source: 'composer',
   prompt_length: message.length,
 };
-const aiEventsOn = AI_EVENTS_ON; // one switch snapshot for both copies of this turn
+const aiEventsOn = AI_EVENTS_ON !== false; // one boolean send decision for both copies of this turn
 trackAi('ai_user_prompt_created', { ...promptCopy, interaction_id: interactionId }, aiEventsOn);
 let status; // no success default when the backend supplies no final status
 let errorKind;

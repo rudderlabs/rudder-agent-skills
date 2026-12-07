@@ -8,7 +8,7 @@ Layout, a contract the other skills rely on:
 - **Eleven H2 sections**, exactly these headings in this order: `## What changes`, `## Summary`, `## Breaking and semantic changes`, `## Intents and outcomes`, `## Surfaces`, `## Identity`, `## Cost`, `## Dependencies and blockers`, `## Known limits`, `## Files to change`, `## Config`. Instrument and verify locate content by heading: never rename, reorder, merge or drop one. A section that does not apply says "None" and why.
 - **`## Config`** holds one fenced `yaml` block with every machine value. It is authoritative: when a section and Config disagree, fix the section. Instrument copies values from it; verify checks against it.
 
-Never put secrets in the file: environment variable names only, never values. No effort estimates, owners, team names or ticket links: nothing the instrumentation does not need.
+Never put secrets in the file: environment variable names only, never values. No effort estimates, owners, team names or acceptance criteria. Follow-up ticket links are allowed only in `## Known limits`; keep the owner and acceptance criteria in the ticket, not the plan.
 
 ## What changes
 
@@ -376,7 +376,7 @@ Omit a block that does not apply (no browser: no `client_events`; no MCP server:
 
 ## Known limit ids
 
-Ids for Config `known_limits`; the plan's Known limits section names each one that applies in a line about this app. Every accepted trade-off gets a follow-up ticket with owner and acceptance criteria; record its link here, not only the limit row.
+Ids for Config `known_limits`; the plan's Known limits section names each one that applies in a line about this app. Every accepted trade-off gets a follow-up ticket; record its link only in the plan's `## Known limits`, alongside the limit row. Keep the owner and acceptance criteria in the ticket, not the plan.
 
 | Id | Limit |
 |---|---|
