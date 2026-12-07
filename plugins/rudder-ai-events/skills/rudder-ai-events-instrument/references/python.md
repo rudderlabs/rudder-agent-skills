@@ -15,7 +15,7 @@ Full API reference: the package README on the `rudderstack-ai` PyPI page.
 | pip + requirements file | add `rudderstack-ai[openai]==<VERSION>` to `requirements.txt`, then `pip install -r requirements.txt` |
 | pyproject without a lock tool | add `"rudderstack-ai[openai]==<VERSION>"` to `[project] dependencies` |
 
-Replace `openai` with the plan's `extras`, comma-separated (`rudderstack-ai[anthropic,langchain]==<VERSION>`). The `mcp` extra declares `mcp>=1.30.0,<3` (1.x and 2.x); an MCP server on the standalone `fastmcp` package is `blocked` in the plan, not migrated here. Only when the plan says `rudderstack.client: new`, also add `rudder-sdk-python` pinned to its latest release. If the resolver tries to move an existing library (for example LiteLLM needs `openai<3`), stop and ask.
+Replace `openai` with the plan's `extras`, comma-separated (`rudderstack-ai[anthropic,langchain]==<VERSION>`). The `mcp` extra declares `mcp>=1.30.0,<3` (1.x and 2.x); an MCP server on the standalone `fastmcp` package is `blocked` in the plan, not migrated here. Only when the plan says `rudderstack.client: new`, also add `rudder-sdk-python` at its approved exact pin. If the resolver tries to move an existing library (for example LiteLLM needs `openai<3`), stop and ask.
 
 ## 2. Configure once at startup
 
@@ -60,7 +60,6 @@ class LazyRudder:
     def flush(self):
         return get_rudder_client().flush()
 
-
 rudderstack.ai.configure(analytics=LazyRudder())
 ```
 
@@ -95,7 +94,7 @@ When a router or fallback serves another model than the one requested, the OpenA
 | Google Gen AI | `wrap_google_genai(genai.Client(...))` from `rudderstack.ai.google_genai` (provider `gcp.gemini`, or `gcp.vertex_ai` for a `vertexai=True` client) |
 | Bedrock | `wrap_bedrock(boto3.client("bedrock-runtime", region_name=...))` from `rudderstack.ai.bedrock`: tracks `converse` / `converse_stream`; `invoke_model` is not tracked (`record_call` below) |
 | LangChain / LangGraph / Deep Agents | `handler = RudderStackCallbackHandler(agent_name="support_agent")` from `rudderstack.ai.langchain`; add it to the run's `config={"callbacks": [handler]}`, never to a model constructor; tag agents with `"tags": ["agent:<name>"]` |
-| Claude Agent SDK | `tracked_query(prompt=..., options=..., user_id=..., conversation_id=...)` from `rudderstack.ai.claude_agent_sdk` instead of `query()`; `ClaudeSDKClient`, an app-owned `query()` chokepoint, or tests that patch `claude_agent_sdk.query` (`tracked_query` imported its own reference): `async for m in tracked_messages(query(...), user_id=..., conversation_id=...)`. Follow `surfaces[].usage_baseline_source`: a session already seen in-process uses its cached baseline for per-turn usage and reported cost, even with `resumed=True`. Across pods/restarts, store `usage_snapshot(result_message)` per session and pass it back as `usage_baseline=`; follow the app-store snapshot lifecycle in `node.md`, section 4 (session slot before read, `try/finally` cleanup unless a fresh snapshot was durably saved, crash-recovery cleanup). Without either baseline, the resumed fallback uses per-turn main-loop usage and subagent messages, ignores cumulative SDK cost and uses only registered prices; it can undercount subagent usage. `tracked_query` detects resume/continue itself; for `tracked_messages`, pass `resumed=bool(options.resume or options.continue_conversation)`. Call `query()` inside the `ai_interaction` / `ai_task`, or in-process MCP tools and hooks are counted outside it; a loop the app starts without awaiting: section 4. A turn that ends without a `ResultMessage` (it raised, was cancelled, or the CLI exited) keeps the calls and usage its assistant messages showed |
+| Claude Agent SDK | `tracked_query(prompt=..., options=..., user_id=..., conversation_id=...)` from `rudderstack.ai.claude_agent_sdk` instead of `query()`; `ClaudeSDKClient`, an app-owned `query()` chokepoint, or tests that patch `claude_agent_sdk.query` (`tracked_query` imported its own reference): `async for m in tracked_messages(query(...), user_id=..., conversation_id=...)`. Follow `surfaces[].usage_baseline_source`: a session already seen in-process uses its cached baseline for per-turn usage and reported cost, even with `resumed=True`. Across pods/restarts, store `usage_snapshot(result_message)` per session and pass it back as `usage_baseline=`; for persisted storage changes load [advanced/claude-agent.md](advanced/claude-agent.md). Without either baseline, the resumed fallback uses per-turn main-loop usage and subagent messages, ignores cumulative SDK cost and uses only registered prices; it can undercount subagent usage. `tracked_query` detects resume/continue itself; for `tracked_messages`, pass `resumed=bool(options.resume or options.continue_conversation)`. Call `query()` inside the `ai_interaction` / `ai_task`, or in-process MCP tools and hooks are counted outside it; a loop the app starts without awaiting: section 4. A turn that ends without a `ResultMessage` (it raised, was cancelled, or the CLI exited) keeps the calls and usage its assistant messages showed |
 | OpenAI Agents SDK | `await tracked_run(agent, input, tracking={"user_id": ..., "feature": ...})` from `rudderstack.ai.openai_agents` (`tracked_run_sync`, `tracked_run_streamed` for `Runner.run_sync` / `run_streamed`); keep Agents SDK tracing on (the default): agents used as tools and `tool_breakdown`'s `mcp_server` for an agent's MCP tools come from its trace spans |
 | LiteLLM SDK | `instrument_litellm()` once at startup, from `rudderstack.ai.litellm` |
 | Anything else | inside the interaction: `interaction.record_call(provider=..., model=..., input_tokens=..., output_tokens=..., response_id=...)` |
@@ -134,13 +133,11 @@ import uuid
 
 from rudderstack.ai import ai_interaction
 
-
 def _client_interaction_id(value: str | None) -> str | None:
     try:
         return str(uuid.UUID(value)) if value else None
     except ValueError:
         return None
-
 
 @app.post("/chat")
 def chat(body: ChatRequest, request: Request, user: User = Depends(current_user)):
@@ -231,7 +228,6 @@ App-enforced limits: `rudderstack.ai.track_limit_reached("credits", feature="sup
 ```python
 from rudderstack.ai import ai_task
 
-
 def run_digest(job: Job) -> None:
     with ai_task(
         "nightly-digest",  # task_name
@@ -251,7 +247,6 @@ Planned `child_tasks` (a run that fans out per item, here through a thread pool)
 import rudderstack.ai
 from rudderstack.ai import ai_task
 
-
 def send_digest(workspace: Workspace) -> None:
     with ai_task(
         "workspace-digest",  # child task_name
@@ -261,7 +256,6 @@ def send_digest(workspace: Workspace) -> None:
         feature="digest",
     ):
         ...  # model calls for this item
-
 
 def main() -> None:
     with ai_task("nightly-digest", trigger_source="schedule", conversation_id=f"nightly-digest:{run_date}", feature="digest"):
@@ -299,7 +293,7 @@ A paused run keeps its `limits.max_open_interactions` slot until it ends; resumi
 
 `shutdown()` ends open interactions as `incomplete`, then flushes. Both share one deadline for classifications and every client (10 s, or `timeout=`), never raise, never close the client, and return `False` when time ran out (`flush_timeout`). `configure(flush_on_exit=...)` (on by default) also flushes for up to 2 s at interpreter exit; it installs no signal handler. Apps that register the tracing span processor also call `force_flush()` on it (or on the `register_tracing()` handle) at shutdown.
 
-From 0.7.0, `flush()` and `shutdown()` drain the app's own client too, so its `flush()` afterwards has nothing left to fail on: when the client's `flush()` raises, they return `False` and pass that first error, unchanged, to `on_error` with `info["kind"] == "flush_failed"`. A timeout does not hide it (both `flush_timeout` and `flush_failed` are reported), and an error the client raises after the deadline is still reported once. If the app logs or alerts on its client's flush errors, move that into `configure(on_error=...)` for `flush_failed` (called at most once per kind per minute) instead of around its own `client.flush()`.
+Flush/shutdown drain the app client and return false on failure. The first flush error reaches `on_error` unchanged as `flush_failed`, including late failures; timeouts also report `flush_timeout`. Reports are limited to once per kind per minute. Move existing flush-error logging into that hook; retain client close/disposal.
 
 ## 8. Declared tool events, classifier, scores, prices
 
@@ -346,7 +340,6 @@ class _Off:  # sends nothing
     def track(self, *args, **kwargs):
         pass
 
-
 ai_events_on = os.environ.get("AI_EVENTS_ENABLED", "true").lower() != "false"  # ai_events_env, default on
 if ai_events_on:
     rudderstack.ai.configure(analytics=rudder_client, capture_content=False)  # plus the plan's options
@@ -377,10 +370,8 @@ The line is detected from the server object. The standalone `fastmcp` package is
 ```python
 from rudderstack.ai.mcp import wrap_mcp_server
 
-
 def identify(auth):  # verified AccessToken, or None over stdio / without auth
     return {"user_id": auth.subject, "account_id": workspace_of(auth)} if auth else {}
-
 
 wrap_mcp_server(
     server,
@@ -388,7 +379,7 @@ wrap_mcp_server(
     identify=identify,
     request_context=False,  # off by default when omitted
     # request_context={"intents": ["debug_delivery", "build_audience"]},  # only when the plan enables it; without other
-    # event_rules={"tools": {"create_audience": "audience_created"}},
+    # event_rules=planned_write_rules,  # approved success predicates; section 8
     # capability_requests={"capabilities": ["bulk_export"]},
 )
 server.run("stdio")
@@ -400,7 +391,6 @@ rudder_client.flush()  # after run() returns; HTTP apps flush in the lifespan sh
 `identify` defaults to the token's `subject`, `client_id` and `scopes`; if it raises, the request goes out as `ai_system`. State (`mcp_client_seen` window, call counters, retry hashes, pending `input_required` items) is in memory per server name, per process: servers wrapped under one name share it, so give each distinct server a unique name; each replica reports its own `mcp_client_seen`. `call_reason` is sent only with request context enabled and `capture_content`; `capability_detail` needs only `capability_requests` and `capture_content`, so it can be sent with request context off. MCP Events helpers (`mcp_events=True`, `track_mcp_event_subscription`, `wrap_mcp_event_sender`) only when the plan turns them on: experimental. A delivery passed to the wrapped sender without `subscription_id` or `event_id` is dropped (the sender still runs) with one warning per process; one without `event_name` is sent as `unknown`.
 
 - A declared tool event follows its `mcp_tool_called` with `tool_status` `success` or `error`, also when the call failed argument validation; analyses that count only completed actions filter on `tool_status: success`.
-- On 2026-07-28, an elicited call's `input_required` leg sends no `mcp_tool_called`; the retry that completes it does, keeping the leg's `call_index`.
 
 An agent on the OpenAI Agents SDK passes its `interaction_id` to MCP servers with `tool_meta_resolver=rudderstack_mcp_tool_meta()` (from `rudderstack.ai.openai_agents`) on `MCPServerStdio` / `MCPServerStreamableHttp` / `MCPServerSse`, so `mcp_tool_called` joins the answer that made it. It also sends the interaction's `trace_id` when it has one, and the W3C `traceparent` only under a `link_trace_id=True` span processor; without a `trace_id`, neither side has one.
 
@@ -411,14 +401,12 @@ Per surface, a server-side test that drives the entry point with the app's exist
 ```python
 import rudderstack.ai
 
-
 class StubClient:
     def __init__(self):
         self.events = []
 
     def track(self, **kwargs):
         self.events.append(kwargs)
-
 
 def test_chat_sends_one_answer():
     stub = StubClient()
@@ -433,13 +421,6 @@ def test_chat_sends_one_answer():
 
 ## Troubleshooting
 
-Logs: `RUDDERSTACK_AI_DEBUG=1` logs everything the SDK drops or ignores (to the app's logging handlers, else stderr); or `logging.getLogger("rudderstack.ai").setLevel(logging.DEBUG)`.
+Enable `RUDDERSTACK_AI_DEBUG=1` (Python logging). A no-client warning means configuration ran too late. Other findings: verify's `references/verification.md` §8.
 
-| Symptom | Fix |
-|---|---|
-| Warning "no RudderStack client" | `configure(analytics=...)` did not run before the first event |
-| Every model call is its own answer | calls outside `ai_interaction`, in a thread pool without `propagate`, a stream without `bind()`, or a LangChain handler on a model |
-| Events missing in a script | `flush()` before exit |
-| No `trace_id` | the app passed none and the span processor was registered without `link_trace_id=True` |
-| No `mcp_server` in an OpenAI Agents `tool_breakdown` | Agents SDK tracing is off (`tracing_disabled=True`, `OPENAI_AGENTS_DISABLE_TRACING`) |
-| `response_text` / breakdown entries missing on a large answer | the event was over 30,000 bytes of properties: captured text is dropped first, then `tool_breakdown` and `usage_breakdown` entries from the end; a declared tool event loses its `properties()` output |
+For stateless, missing-client or elicitation cases, load verify's [advanced/mcp-protocol.md](../../rudder-ai-events-verify/references/advanced/mcp-protocol.md).

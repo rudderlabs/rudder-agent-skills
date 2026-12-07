@@ -28,7 +28,7 @@ dotnet add package RudderStack.AI.ModelContextProtocol --version <VERSION>
 dotnet add package ModelContextProtocol.AspNetCore --version <approved exact version>
 ```
 
-Core already depends on `RudderAnalytics`; do not add another client. An existing client or provider below its floor needs an approved exact upgrade under Dependencies and blockers. Azure: `Azure.AI.OpenAI` 2.1.0 throws `MissingMethodException` with OpenAI 2.6+; the supported example uses 2.9.0-beta.1, which must be approved before upgrading.
+Core already depends on `RudderAnalytics`; do not add another client. An existing client or provider below its floor needs an approved exact upgrade under dependency decisions. Azure: `Azure.AI.OpenAI` 2.1.0 throws `MissingMethodException` with OpenAI 2.6+; the supported example uses 2.9.0-beta.1, which must be approved before upgrading.
 
 Keep the repo's central package management: `PackageReference` in `.csproj`, `PackageVersion` in `Directory.Packages.props` when enabled. Use singleton NuGet versions (`Version="[0.18.0]"`, not a floating version or minimum range) for core and integrations; the command's bare version may need tightening to singleton syntax. Preserve existing lockfile settings and review `packages.lock.json` / central manifest changes for unrelated churn. Run `dotnet restore --locked-mode` when the repo uses lockfiles, after the approved dependency update.
 
@@ -309,7 +309,7 @@ Run `dotnet build` and `dotnet test` with the repo's configuration. The recorder
 
 ## Known limits
 
-- No .NET `check` / `what-changes` CLI; released checkers do not accept `context.wrapperLibrary.name: ai-sdk-dotnet` (Node.js 0.8.0 / 0.17.0 and Go aicheck included). Schema verification remains incomplete; do not try several checker versions.
+- Checker limitation: verify's `references/verification.md` §1; delivery restriction: verify SKILL.md Report.
 - No direct Anthropic, Google Gen AI or Bedrock wrapper; use an `IChatClient` adapter or `RecordCall`.
 - No LangChain, OpenAI Agents, Claude Agent SDK, Vercel AI SDK or framework span integration; no Claude usage-snapshot recipe.
 - No OpenTelemetry exporter; pass trace IDs explicitly. Reflection serialization prevents trimming and Native AOT.

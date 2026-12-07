@@ -20,7 +20,7 @@ go get github.com/rudderlabs/ai-sdk-go@<VERSION>
 go get github.com/rudderlabs/ai-sdk-go/rudderopenai@<plan's version>  # one per sdks[].extras entry:
                                                                   # rudderanthropic, ruddergenai, rudderbedrock
 go get github.com/rudderlabs/ai-sdk-go/rudderotel@<plan's version>    # only with a tracing.trace_id_source
-go get github.com/rudderlabs/analytics-go/v4@<latest>               # only when the plan says client: new
+go get github.com/rudderlabs/analytics-go/v4@<approved exact version>               # only when the plan says client: new
 go mod tidy
 ```
 
@@ -290,7 +290,7 @@ client.Close()              // the SDK never closes it; sends analytics-go's que
 
 `Flush(ctx)` (no deadline on `ctx`: 10 s) waits for pending classifications, scores and held provider retries, then flushes every client the SDK used, MCP wrappers' included. A client with `Flush(ctx)` or `Flush()` sends its queue then; analytics-go without one (v4.3.1) is reported once as `client_outdated` and sends on `Close()`. Use `Flush(ctx)` where the process keeps running (per Lambda invocation), `Shutdown(ctx)` when it stops.
 
-From v0.3.0, `Flush(ctx)` and `Shutdown(ctx)` drain the app's client too: when the client's `Flush` returns an error, they return `false` and pass that first error, unchanged, to the `WithOnError` hook with `info.Kind == "flush_failed"`. A timeout does not hide it (both `flush_timeout` and `flush_failed` are reported), and an error the client raises after the deadline is still reported once. If the app logs or alerts on its client's flush errors, move that into `WithOnError` for `flush_failed` (called at most once per kind per minute) instead of around its own flush call; `client.Close()` stays.
+Flush/shutdown drain the app client and return false on failure. The first flush error reaches `WithOnError` unchanged as `flush_failed`, including late failures; timeouts also report `flush_timeout`. Reports are limited to once per kind per minute. Move existing flush-error logging into that hook; retain client close/disposal.
 
 ## 8. Optional config (only what the plan lists)
 
@@ -373,7 +373,7 @@ err = rudderstackai.WrapMCPServer(server, rudderstackai.Options{
 	},
 	// RequestContext is off by default; only when the plan enables it:
 	// RequestContext: rudderstackai.RequestContextOptions{Enabled: true, Intents: []string{"debug_delivery", "build_audience"}}, // without other
-	// EventRules: rudderstackai.EventRules{Tools: map[string]rudderstackai.ToolEventRule{"create_audience": {Event: "audience_created"}}},
+	// EventRules: plannedWriteRules, // approved success predicates; section 8
 	// CapabilityRequests: &rudderstackai.CapabilityRequestOptions{Capabilities: []string{"bulk_export"}},
 	// ServerName: "workspace-mcp", // when several distinct servers share a name
 	// Transport: rudderstackai.TransportStdio, // set for stdio and SSE; Streamable HTTP is detected
@@ -388,7 +388,7 @@ if err != nil {
 - `RequestContext` is off by default; opt in with `RequestContext: rudderstackai.RequestContextOptions{Enabled: true, Intents: []string{"debug_delivery", "build_audience"}}`. `Disabled` was removed; `Intents`, `DisableUserSentiment` and `CaptureContent` alone do not enable it. When enabled, the wrapper adds `request_context` to each tool schema and strips it before the tool runs (a tool that declares its own argument keeps it), recording `intent` (from the list, plus `other`) and `user_sentiment`. When off, it adds nothing to `tools/list` and passes a client-sent `request_context` to the tool untouched. `CaptureContent: true` adds `call_reason` when request context is enabled, and `capability_detail` for an `other` `request_capability` call whenever `CapabilityRequests` is set, even with request context off; both are masked and capped at 200 characters.
 - Elicitation: `rudderstackai.Elicit(ctx, req.Session, params)` instead of `session.Elicit`, so clients without elicitation support are recorded too.
 - State is per server name, per process: give each distinct server its own name; servers rebuilt per request under one name share it.
-- A declared tool event is still sent when the call fails input validation, with `tool_status: error`. A 2026-07-28 retry that answers an `input_required` elicitation keeps the leg's `call_index` and `ms_since_previous_call` (the leg itself sends no `mcp_tool_called`).
+- A declared tool event is still sent when the call fails input validation, with `tool_status: error`.
 
 ## 12. MCP server on mcp-go: `ruddermcpgo.WrapServer`
 
@@ -458,11 +458,6 @@ func TestChatSendsOneAnswer(t *testing.T) {
 
 ## Troubleshooting
 
-| Symptom | Fix |
-|---|---|
-| Warning `[rudderstack-ai] no RudderStack client configured` | `Configure(WithAnalytics(...))` did not run before the first call |
-| Every model call is its own answer | the call used a context without the interaction (pass the `ctx` the function receives) |
-| A streamed answer recorded as cancelled | the stream was read after `RunInteraction` returned |
-| Events missing from a script | `rudderstackai.Shutdown(ctx)` (or `Flush(ctx)`) and `client.Close()` before exit |
+Enable `RUDDERSTACK_AI_DEBUG=1` (Go log/slog). A no-client warning means configuration ran too late. Other findings: verify's `references/verification.md` §8.
 
-`RUDDERSTACK_AI_DEBUG=1` logs everything tracking drops at debug level through the default `log/slog` handler, prefixed `[rudderstack-ai]` (or `slog.SetLogLoggerLevel(slog.LevelDebug)`).
+For stateless, missing-client or elicitation cases, load verify's [advanced/mcp-protocol.md](../../rudder-ai-events-verify/references/advanced/mcp-protocol.md).
