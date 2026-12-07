@@ -4,7 +4,7 @@ Plan values below (surfaces, `capture_content`, `switches`, legacy events, event
 
 Everything runs locally, without provider keys and without sending anything to RudderStack. Work in a scratch directory outside the repo (for example `$TMPDIR/ai-events-verify/`), never in the user's source tree.
 
-The checker, the recorders and both schemas ship with the SDKs (`@rudderstack/ai` / `rudderstack-ai` 0.8.0 or later, `ai-sdk-go` v0.4.0 or later); 0.8.0 checkers accept 0.3.0 and 0.4.0 captures. For an app on an older SDK, run the latest checker from scratch and import `Recorder` from that scratch install in tests. This skill ships only `scripts/mock_server.py`, the mock data plane and model server for option B (Python 3, standard library only; copy it into the scratch directory).
+The checker, the recorders and both schemas ship with the SDKs (`@rudderstack/ai` / `rudderstack-ai` 0.8.0 or later, `ai-sdk-go` v0.4.0 or later); 0.8.0 checkers accept 0.3.0 and 0.4.0 captures. For an app on an older SDK, run the latest checker from scratch and import `Recorder` from that scratch install in tests. .NET `RudderStack.AI` 0.18.0 ships a Track-only recorder and no checker CLI. This skill ships only `scripts/mock_server.py`, the mock data plane and model server for option B (Python 3, standard library only; copy it into the scratch directory).
 
 ## 1. Checker
 
@@ -16,7 +16,9 @@ Three equivalent commands: the same flags, the same output lines, the same exit 
 | Python 3.12+ | `uv run --no-project -p 3.12 --with "rudderstack-ai[check]==<VERSION>" python -m rudderstack.ai.check events.jsonl [flags]` (or `pip install "rudderstack-ai[check]==<VERSION>"` in a 3.12 virtualenv) | the same with `python -m rudderstack.ai.check what-changes before.jsonl events.jsonl` |
 | Go | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.2.0 events.jsonl [flags]` | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.2.0 what-changes before.jsonl events.jsonl` |
 
-Deno and browser-only repos use any available checker above at an exact published version; record it in the report and keep checker dependencies outside the browser repo. Deno recorder tests run under the repo's own `deno test`.
+.NET, Deno and browser-only repos use any available checker above at an exact published version; record it in the report and keep checker dependencies outside the browser repo. Deno recorder tests run under the repo's own `deno test`.
+
+For .NET, record the checker's own exact version separately from the .NET SDK version; never substitute `0.18.0` into a Node.js/Python command. Check `ai-sdk-dotnet` captures with `version: 0.18.0` and `specVersion: 0.4.0`. If the released checker rejects this wrapper or newer .NET events (for example `mcp_feedback_submitted`), report the schema/checker gap as unverified and keep verification incomplete; do not strip fields, rename the wrapper or claim PASS.
 
 Run them from the scratch directory (inside a repo, `devEngines` can make `npx` fail with `EBADDEVENGINES`). `--help` lists every flag. The browser-event schema is `spec/ai-client-events-v0.2.schema.json` in the npm package, `rudderstack/ai/check/ai-client-events-v0.2.schema.json` in the Python wheel and `cmd/aicheck/schemas/` in the Go module; `--spec` / `--client-schema` override them only for a newer draft.
 
@@ -26,7 +28,7 @@ Choose one and record it in the report:
 
 | App has | Use |
 |---|---|
-| A test runner that can call its routes or job functions (supertest, `TestClient`, Django test client, pytest, `go test`) | A, as a new test or a harness |
+| A test runner that can call its routes or job functions (supertest, `TestClient`, Django test client, pytest, `go test`, .NET `dotnet test`) | A, as a new test or a harness |
 | No tests, or a script/cron job, or routes that are hard to call in-process | B |
 | A RudderStack development source | C, after A or B passes |
 
@@ -55,23 +57,26 @@ The recorders ship with SDKs 0.8.0 / v0.4.0 or later; for an older app SDK, inst
 
 - Node.js: `import { Recorder } from '@rudderstack/ai/testing'`; `new Recorder('<scratch>/events.jsonl')` where the app builds its `new Analytics(...)`; `await flush()` at the end.
 - Python: `from rudderstack.ai.testing import Recorder`; `Recorder("<scratch>/events.jsonl")` where the app builds its `rudderstack.analytics` client (same method signatures and `(success, message)` results); run the harness with the app's environment (`uv --directory <repo> run python <scratch>/harness.py`); `rudderstack.ai.flush()` at the end.
+- .NET: `using RudderStack.AI.Testing;` then `new Recorder("<scratch>/events.jsonl")` where the app builds its `IRudderAnalyticsClient`, before `RudderStackAI.Configure` and switches run; `await RudderStackAI.FlushAsync()` at the end. `Tracks` exposes the recorded JSON objects. It records only `Track`; `Identify`, `Group`, `Alias`, `Page` and `Screen` throw `NotSupportedException`. Use option B when the app invokes these too.
 - Go: `rec, err := ruddertest.NewRecorder("<scratch>/events.jsonl")` from `github.com/rudderlabs/ai-sdk-go/ruddertest`, in place of `analytics.NewWithConfig(...)` (MCP: the wrapper's `Analytics` option); `rudderstackai.Flush(ctx)` and `rec.Close()` at the end.
 
-Each records every `track`, `identify`, `page`, `screen`, `group` and `alias` call as one JSON line, appends to an existing capture and creates it at start, so a run that sends nothing still leaves a file. The checkers read the Node.js, Python (`user_id` / `anonymous_id`) and data plane message shapes.
+Node.js, Python and Go recorders record every `track`, `identify`, `page`, `screen`, `group` and `alias` call as one JSON line, appends to an existing capture and creates it at start, so a run that sends nothing still leaves a file. The checkers read the Node.js, Python (`user_id` / `anonymous_id`) and data plane message shapes.
 
 ### B. Mock data plane and mock model (no code changes)
 
 Runs the app as is, with its real RudderStack client and real provider SDK pointed at localhost.
 
 1. Start it in the background (Python 3, standard library only): `python3 <scratch>/mock_server.py 8787 <scratch>/events.jsonl`.
-2. Run the app from its usual working directory (static files and relative paths depend on it), with variables set for that command only, never in `.env`. Without a `cd`, use the package manager's directory flag: `env NAME=value ... npm --prefix <repo> start`, `env NAME=value ... uv --directory <repo> run python -m <module>`, `env NAME=value ... go -C <repo> run ./cmd/<app>`. Variables:
+2. Run the app from its usual working directory (static files and relative paths depend on it), with variables set for that command only, never in `.env`. Without a `cd`, use the package manager's directory flag: `env NAME=value ... npm --prefix <repo> start`, `env NAME=value ... uv --directory <repo> run python -m <module>`, `env NAME=value ... go -C <repo> run ./cmd/<app>`, `env NAME=value ... dotnet run --project <repo>/<project>.csproj --no-launch-profile` (.NET: preserve the app's working directory). Variables:
    - the plan's data plane URL variable: `http://127.0.0.1:8787`; its write key variable: `local-test`
    - OpenAI: `OPENAI_BASE_URL=http://127.0.0.1:8787/v1`, `OPENAI_API_KEY=test`; Anthropic: `ANTHROPIC_BASE_URL=http://127.0.0.1:8787`, `ANTHROPIC_API_KEY=test`
    - `RUDDERSTACK_AI_DEBUG=1` to log anything the SDK drops; Python: `PYTHONUNBUFFERED=1` so output survives a background run
+   - .NET: `new RudderClient(writeKey, new RudderConfig(dataPlaneUrl))` uses the plan's URL/key variables. Point the data plane at `http://127.0.0.1:8787`. The OpenAI C# client does not automatically read `OPENAI_BASE_URL`: the app must put the mock URL in `new OpenAIClientOptions { Endpoint = new Uri("http://127.0.0.1:8787/v1") }.AddRudderStack()` (or configure the plain provider underneath `UseRudderStack`). Use `new ApiKeyCredential("test")` in the harness. If the app has no endpoint override, use a scratch test harness rather than assuming environment variables redirect it.
 3. Drive it:
    - Server: send requests with a user, an interaction ID and browser cookies. The SDK reads cookies only in the JavaScript SDK's encoding (URL-encoded JSON or `RS_ENC_v3_`), for example:
      `curl -s -X POST http://localhost:<port>/api/chat -H 'content-type: application/json' -H 'x-interaction-id: 3b9e5d0a-7c2f-4e18-9a6b-2c4d6e8f0a1b' -H 'cookie: rl_anonymous_id=%22anon-123%22; rl_session=%7B%22id%22%3A1760500000000%2C%22expiresAt%22%3A4102444800000%7D' -d '{"message":"Where is my order?"}'`
    - Script or cron job: run it to completion; a top-level task flushes before exit.
+   - .NET: `await RudderStackAI.FlushAsync()` before a script returns; on shutdown, `await RudderStackAI.ShutdownAsync()` after requests drain and before disposing the app's RudderAnalytics client. Require a `true` result. Do not rely on process exit or an early `ApplicationStopping` callback.
 4. Stop a server gracefully so its shutdown flush runs: `kill -TERM <pid>` (find it with `lsof -ti tcp:<port> -sTCP:LISTEN`), then wait a few seconds; the RudderStack clients send in batches.
 
 To exercise an OpenAI event rule, send a prompt containing `call:<tool name>` (for example `call:create_ticket`): the mock answers with that tool call when the request lists the tool. Streaming routes, multi-step tool loops and other providers need the app's own test doubles (option A).
@@ -101,7 +106,9 @@ await client.callTool({ name: tools[0].name, arguments: {} }); // invalid argume
 await client.close();
 ```
 
-Python servers: the same with `mcp.ClientSession` over `stdio_client` / `streamablehttp_client`, passing `meta=` on `call_tool`. Go servers (go-sdk or mcp-go): either client against the built binary or the HTTP endpoint. Drive: one `tools/list`, one valid call per planned declared tool event, one invalid call, a second client name if the plan expects several, and (when planned) a `request_capability` call, a resource read, a prompt get and an elicitation. Stop the server so it flushes.
+Python servers: the same with `mcp.ClientSession` over `stdio_client` / `streamablehttp_client`, passing `meta=` on `call_tool`. .NET servers: either client against `dotnet <built server.dll>` for stdio or the mapped HTTP endpoint; capture through the configured `RudderStack.AI.Testing.Recorder` or real `RudderClient`. Enable `McpRequestContextOptions.Enabled` only when planned; when it is off, `tools/list` must not be required to expose injected `request_context`. `FeedbackRequests` uses `submit_feedback`; drive that tool when planned, while deprecated `CapabilityRequests` uses `request_capability` (never both). Go servers (go-sdk or mcp-go): either client against the built binary or the HTTP endpoint. Drive: one `tools/list`, one valid call per planned declared tool event, one invalid call, a second client name if the plan expects several, and (when planned) a `request_capability` call, a resource read, a prompt get and an elicitation. Stop the server so it flushes.
+
+.NET: inspect the official C# SDK's actual negotiated revision and production session mode; do not infer 2026-07-28 support from the other SDKs. Requests rejected before its message filters (auth/session/metadata or malformed JSON-RPC IDs) are a documented capture limit.
 
 Protocol: 2026-07-28 needs a client and a server that speak it (Node.js `@modelcontextprotocol/server` 2.x, Python `mcp` 2.x, go-sdk v1.8, mcp-go v1.x); with Node.js `@modelcontextprotocol/sdk` 1.x or Python `mcp` 1.x on either side, only the handshake revisions (2025-06-18, 2025-11-25) can be checked. On 2026-07-28 each request carries its client in `_meta`, `mcp_client_seen` follows the first successful request, and there is no `mcp_session_id`. On a stateless endpoint (or a server built per request) with a handshake revision, `client_name`, `client_version` and `mcp_session_id` are absent: known limit `mcp_stateless_no_client`, reported, not failed. Report the `mcp client_name:` line either way.
 
@@ -175,7 +182,7 @@ const ids: [string, string][] = [['aws.bedrock', 'us.anthropic.claude-haiku-4-5-
 for (const [provider, model] of ids) console.log(provider, model, estimateCost(provider, model, 1000, 100) ?? 'UNPRICED');
 ```
 
-Python: `register_price(model, input_per_mtok=1, output_per_mtok=1)`, then `estimate_cost(provider, model, 1000, 100)` returns `None` when unpriced; Go: `WithPrices` on `Configure`, then `EstimateCost(provider, model, 1000, 100, 0, 0)` returns `ok == false`. Any `UNPRICED` ID is a FAIL unless the plan lists it as a known limit (for example an unpriced regional Bedrock ID). For `aws.bedrock` the SDKs strip the cross-region inference profile prefix (`us.`, `us-gov.`, `eu.`, `apac.`, `jp.`, `au.`, `in.`, `global.`) and then the vendor prefix before matching; 0.7.0 / v0.3.0 and later strip them all.
+Python: `register_price(model, input_per_mtok=1, output_per_mtok=1)`, then `estimate_cost(provider, model, 1000, 100)` returns `None` when unpriced; Go: `WithPrices` on `Configure`, then `EstimateCost(provider, model, 1000, 100, 0, 0)` returns `ok == false`. .NET: `RudderStackAI.RegisterPrice(model, new ModelPrice(1m, 1m))` for each dummy price; `RudderStackAI.EstimateCost(new CostInput { Provider = provider, Model = model, InputTokens = 1000, OutputTokens = 100 })` returns `null` when unpriced. Any `UNPRICED` ID is a FAIL unless the plan lists it as a known limit (for example an unpriced regional Bedrock ID). For `aws.bedrock` the SDKs strip the cross-region inference profile prefix (`us.`, `us-gov.`, `eu.`, `apac.`, `jp.`, `au.`, `in.`, `global.`) and then the vendor prefix before matching; 0.7.0 / v0.3.0 and later strip them all.
 
 ## 5. What changes
 
@@ -193,7 +200,7 @@ npx -y @rudderstack/ai@<VERSION> what-changes before.jsonl events.jsonl
 
 | Check | Pass when |
 |---|---|
-| Schema | every AI and MCP event passes its v0.4 definition (`ai-events-v0.4.schema.json`) and, when the plan pins a v0.4 SDK, v0.4 events carry `specVersion: 0.4.0` (tracing spans, `integration: tracing` or `tracing/vercel-ai-sdk`, carry none); events carry a `context.wrapperLibrary.name` of `@rudderstack/ai`, `rudderstack-ai` or `ai-sdk-go`; client events also pass the client schema |
+| Schema | every AI and MCP event passes its v0.4 definition (`ai-events-v0.4.schema.json`) and, when the plan pins a v0.4 SDK, v0.4 events carry `specVersion: 0.4.0` (tracing spans, `integration: tracing` or `tracing/vercel-ai-sdk`, carry none); events carry a `context.wrapperLibrary.name` of `@rudderstack/ai`, `rudderstack-ai`, `ai-sdk-go` or `ai-sdk-dotnet`; client events also pass the client schema |
 | One final answer per turn | each completed `interaction_id` has exactly one final server `ai_response_received`, plus one `paused` response per pause; a run still waiting has only paused responses; every turn has at most one server `ai_user_prompt_created`; with a client surface, at most one client prompt copy and one client answer copy per server answer, paused or final |
 | Joins | prompt, answer, actions and declared tool events of a turn share `interaction_id`, `conversation_id`, `feature` and `surface`; the browser, driven with the server's returned ID, uses it for its copies and actions (`--expect-joins`) |
 | Identity | browser/server copies share the planned account and group context; Slack Connect feedback retains the answer's `team.id`, not the rater's home team; chat events carry the planned `userId` and, with cookies, `anonymousId` and `context.sessionId`; background events have no `userId` and carry `account_id` / `on_behalf_of` where planned |
