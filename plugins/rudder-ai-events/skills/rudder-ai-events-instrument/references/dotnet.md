@@ -28,7 +28,7 @@ dotnet add package RudderStack.AI.ModelContextProtocol --version <VERSION>
 dotnet add package ModelContextProtocol.AspNetCore --version <approved exact version>
 ```
 
-Core already depends on `RudderAnalytics`; do not add another client. An existing client or provider below its floor needs an approved exact upgrade under Dependencies and blockers. Azure: `Azure.AI.OpenAI` 2.1.0 throws `MissingMethodException` with OpenAI 2.6+; the supported example uses 2.9.0-beta.1, which must be approved before upgrading.
+Core already depends on `RudderAnalytics`; do not add another client. An existing client or provider below its floor needs an approved exact upgrade under dependency decisions. Azure: `Azure.AI.OpenAI` 2.1.0 throws `MissingMethodException` with OpenAI 2.6+; the supported example uses 2.9.0-beta.1, which must be approved before upgrading.
 
 Keep the repo's central package management: `PackageReference` in `.csproj`, `PackageVersion` in `Directory.Packages.props` when enabled. Use singleton NuGet versions (`Version="[0.18.0]"`, not a floating version or minimum range) for core and integrations; the command's bare version may need tightening to singleton syntax. Preserve existing lockfile settings and review `packages.lock.json` / central manifest changes for unrelated churn. Run `dotnet restore --locked-mode` when the repo uses lockfiles, after the approved dependency update.
 
@@ -190,7 +190,7 @@ RudderStackAI.Configure(o =>
 {
     o.EventRules = new Dictionary<string, ToolEventRule>
     {
-        ["create_ticket"] = new("ticket_created"),
+        ["refund_order"] = refundRule, // success predicate below; define it before Configure
     };
     o.Prices = new Dictionary<string, ModelPrice>
     {
@@ -266,11 +266,7 @@ builder.Services.AddMcpServer()
             UserId = request.User?.FindFirst("sub")?.Value,
             AccountId = request.User?.FindFirst("account_id")?.Value,
         });
-        o.RequestContext = new McpRequestContextOptions
-        {
-            Enabled = true, Intents = ["lookup_order", "create_ticket"], // only when planned
-        };
-        // o.EventRules = new Dictionary<string, ToolEventRule> { ["create_ticket"] = new("ticket_created") };
+        // o.EventRules = new Dictionary<string, ToolEventRule> { ["refund_order"] = refundRule };
         // o.FeedbackRequests = new McpFeedbackRequestOptions { Capabilities = ["bulk_export"] };
     });
 var app = builder.Build();
@@ -280,6 +276,15 @@ finally { await RudderStackAI.ShutdownAsync(); }
 ```
 
 Configure analytics first (section 2). Preserve auth middleware and resolve identity only from verified claims. For stdio, preserve the app's stdio transport registration and `Transport = "stdio"`; it has no HTTP claims or headers, so use the app's identity resolver. No auth defaults to `ai_system`. Request context is off by default in .NET; enable it explicitly when the approved plan calls for injected intents. Raw arguments, results and User-Agent headers are never automatically emitted.
+
+Opt-in example, inside `WithRudderStack`, only for a plan meeting setup's request-context restrictions:
+
+```csharp
+o.RequestContext = new McpRequestContextOptions
+{
+    Enabled = true, Intents = ["lookup_order", "create_ticket"],
+};
+```
 
 Native elicitation is tracked; `server.ElicitWithRudderStackAsync(parameters, ct)` also records locally rejected elicitation. `FeedbackRequests` adds `submit_feedback`, emitting `mcp_feedback_submitted`; the deprecated `CapabilityRequests` adds `request_capability`, and the two cannot coexist. Experimental MCP Events use `McpEvents`, `TrackMcpEventSubscription` and `WrapMcpEventSender` only when planned. An outbound MCP caller supplies `com.rudderstack/interaction_id` in `_meta` itself; no .NET client wrapper adds it.
 
@@ -300,11 +305,10 @@ if (answers.Count != 1 || answers[0]["properties"]?["conversation_id"]?.GetValue
 // Assert the plan's usage, status and identity too.
 ```
 
-Run `dotnet build` and `dotnet test` with the repo's configuration. The recorder captures only `Track`; other analytics methods throw `NotSupportedException`, so use the mock data plane when the app also calls them. Run the structural checks in `rudder-ai-events-verify`; report the schema check as not verified (see Known limits).
+Run `dotnet build` and `dotnet test` with the repo's configuration. The recorder captures only `Track`; other analytics methods throw `NotSupportedException`, so use the mock data plane when the app also calls them. Run the .NET checker's `check` on the captures and `what-changes` on the switch-off/on captures through `rudder-ai-events-verify`; its `references/verification.md` §1 documents pinned checker commands and runtime selection. All applicable schema, structural and app checks must pass for PASS.
 
 ## Known limits
 
-- No .NET `check` / `what-changes` CLI; released checkers do not accept `context.wrapperLibrary.name: ai-sdk-dotnet` (Node.js 0.8.0 / 0.17.0 and Go aicheck included). Schema verification remains incomplete; do not try several checker versions.
 - No direct Anthropic, Google Gen AI or Bedrock wrapper; use an `IChatClient` adapter or `RecordCall`.
 - No LangChain, OpenAI Agents, Claude Agent SDK, Vercel AI SDK or framework span integration; no Claude usage-snapshot recipe.
 - No OpenTelemetry exporter; pass trace IDs explicitly. Reflection serialization prevents trimming and Native AOT.

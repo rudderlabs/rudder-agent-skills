@@ -16,7 +16,7 @@ Full API reference: the package README, shipped at `node_modules/@rudderstack/ai
 | bun | `bun add --exact @rudderstack/ai@<VERSION>` |
 | deno | `deno add npm:@rudderstack/ai@<VERSION>` |
 
-Only when the plan says `rudderstack.client: new`, add the client too, `@rudderstack/rudder-sdk-node` at its latest release (`>=3.0.16` is the SDK's peer range). An existing older client fails `npm install` with `ERESOLVE`: when `## Dependencies and blockers` approves its upgrade, install that exact pin in the same command (`npm install --save-exact @rudderstack/ai@<VERSION> @rudderstack/rudder-sdk-node@<approved version>`); otherwise stop, it is a plan change. The provider and framework packages (`openai`, `@anthropic-ai/sdk`, `ai`, `@langchain/core`, ...) are optional peer dependencies the app already has; add or bump them only to exact pins approved under Dependencies and blockers, including any cascaded peers. The same holds for the MCP SDK on MCP servers (supported: `@modelcontextprotocol/sdk` `>=1.31.0 <2.0.0` and `@modelcontextprotocol/server` `>=2.0.0 <3.0.0`). Run the install from the `sdks[].path` directory; the lockfile change belongs in the same diff. Deno updates the selected manifest (`deno.json`, `deno.jsonc` or `package.json`) and configured lockfile, if locking is enabled; discover and list those actual paths under Files to change; add approved peers the same way (`deno add npm:@rudderstack/rudder-sdk-node@<approved exact version>`). Use the repo's npm import aliases or `npm:` specifiers.
+Only when the plan says `rudderstack.client: new`, add the client too, `@rudderstack/rudder-sdk-node` at its approved exact pin (`>=3.0.16` is the SDK's peer range). An existing older client fails `npm install` with `ERESOLVE`: when `## Decisions and open questions` approves its upgrade, install that exact pin in the same command (`npm install --save-exact @rudderstack/ai@<VERSION> @rudderstack/rudder-sdk-node@<approved version>`); otherwise stop, it is a plan change. The provider and framework packages (`openai`, `@anthropic-ai/sdk`, `ai`, `@langchain/core`, ...) are optional peer dependencies the app already has; add or bump them only to exact pins approved under dependency decisions, including any cascaded peers. The same holds for the MCP SDK on MCP servers (supported: `@modelcontextprotocol/sdk` `>=1.31.0 <2.0.0` and `@modelcontextprotocol/server` `>=2.0.0 <3.0.0`). Run the install from the `sdks[].path` directory; the lockfile change belongs in the same diff. Deno updates the selected manifest (`deno.json`, `deno.jsonc` or `package.json`) and configured lockfile, if locking is enabled; discover and list those actual paths under Files and tests; add approved peers the same way (`deno add npm:@rudderstack/rudder-sdk-node@<approved exact version>`). Use the repo's npm import aliases or `npm:` specifiers.
 
 ## 2. Configure once at startup
 
@@ -192,33 +192,7 @@ res.status(202).json({ conversationId, interactionId });
 
 Never end the interaction when the route responds: calls the loop makes after the end are reported as separate answers. A loop still open at `shutdown()`, or past `limits.interactionTtlMs` (1 hour by default), ends as `incomplete`.
 
-A route written from scratch (non-streaming):
-
-```ts
-import { aiInteraction } from '@rudderstack/ai';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-app.post('/api/chat', async (req, res) => {
-  const { message, conversationId } = req.body;
-  const clientId = req.get('x-interaction-id'); // interaction_id_source: client
-  const { answer, interactionId } = await aiInteraction(
-    {
-      userId: req.user?.id, // identity.user_id from the plan
-      conversationId, // conversation_id_source
-      interactionId: clientId && UUID.test(clientId) ? clientId : undefined,
-      feature: 'support_bot',
-      inputMethod: 'text',
-      promptText: message, // sent only when captureContent is on
-    },
-    async (interaction) => {
-      const completion = await openai.chat.completions.create({ model, messages });
-      return { answer: completion.choices[0].message.content, interactionId: interaction.id };
-    },
-  );
-  res.json({ answer, interactionId, conversationId });
-});
-```
+For a new non-streaming route, use the wrapper above with `promptText: message`, extract completion text and return both IDs.
 
 - Keep the route's existing error handling: `aiInteraction` rethrows the original error after recording it.
 - Always return the ID the interaction used (body field or `x-interaction-id` header), on error responses too once the interaction opened, so the browser can send its failure copy: with `sdk` the client learns it, with `client` an invalid browser ID was replaced and the client must switch to the returned one.
@@ -244,9 +218,7 @@ res.end();
 
 Claude Agent SDK with resumed sessions: follow `surfaces[].usage_baseline_source`. A session already seen in-process uses its cached baseline for per-turn usage and reported cost, even with `resumed: true`. Across pods/restarts, persist `usageSnapshot(resultMessage)` per session and pass it back as `usageBaseline`. Without either baseline, the resumed fallback uses per-turn main-loop usage and subagent messages, ignores cumulative SDK cost and uses only registered prices (section 10); it can undercount subagent usage. `trackedQuery` detects resume/continue itself; for `trackMessages`, pass `resumed: !!options.resume || options.continue === true`.
 
-For persisted usage snapshots, acquire the session's execution slot before reading the baseline and hold it through snapshot save or cleanup. Use `try/finally` with a flag set only after a fresh result snapshot was durably saved: clear the persisted snapshot in `finally` if the run threw, stopped, had no result or the snapshot write failed. Clear it too when crash recovery settles a dangling turn. Apply the lifecycle to every channel using that session store. Keep cleanup failures in the app's existing logging/recovery path so tracking does not change request behaviour; do not release a session for reuse with a known stale baseline.
-
-`CLAUDE_CODE_TERMINAL_MCP_TOOLS` matches tool names, not actions inside a tool. Give each visible-output action its own tool; a tool serving both cards and title changes can make a title-only turn look answered. Where splitting is outside the plan, guard zero-card turns in the app and end them with the planned failure status.
+For persisted resume/storage changes or a CLI upgrade, load [advanced/claude-agent.md](advanced/claude-agent.md).
 
 - One-shot: `aiInteraction({ oneShot: true, inputMethod: 'button', feature }, fn)` defaults `conversation_id` to the interaction ID when no explicit or context conversation ID exists; return that ID for copies and actions.
 - Agent release / experiment: pass `agentVersion` and `variant` on `aiContext`, `aiInteraction` or `aiTask` options (actions and scores accept them too).
@@ -333,7 +305,7 @@ process.on('SIGTERM', async () => {
 
 `flush()` and `shutdown()` share one deadline for classifications and every client (10 s, or `{ timeoutMs }`), never throw, never close the client, and resolve `false` when time ran out (`flush_timeout`). `configure({ flushOnExit })` (on by default) also flushes for up to 2 s when the event loop empties; it installs no signal handler.
 
-From 0.7.0, `flush()` and `shutdown()` drain the app's own client too, so its `flush()` afterwards has nothing left to fail on: when the client's flush throws or rejects, they resolve `false` and pass that first error, unchanged, to `onError` with `kind: 'flush_failed'`. A timeout does not hide it (both `flush_timeout` and `flush_failed` are reported), and an error the client raises after the deadline is still reported once. If the app logs or alerts on its client's flush errors, move that into `configure({ onError: (err, info) => { if (info.kind === 'flush_failed') ... } })` (called at most once per kind per minute) instead of around its own `client.flush()`.
+Flush/shutdown drain the app client and return false on failure. The first flush error reaches `onError` unchanged as `flush_failed`, including late failures; timeouts also report `flush_timeout`. Reports are limited to once per kind per minute. Move existing flush-error logging into that hook; retain client close/disposal.
 
 ## 8. Declared tool events (`spec.config.event_rules`)
 
@@ -341,18 +313,17 @@ From 0.7.0, `flush()` and `shutdown()` drain the app's own client too, so its `f
 configure({
   eventRules: {
     tools: {
-      save_memory: 'memory_captured',
       create_ticket: {
         event: 'ticket_created',
         properties: (args) => ({ priority: (args as { priority?: string })?.priority }),
-        // when: result_seen in the plan -> add: when: (_args, result) => result !== undefined,
+        when: (_args, result) => (result as { created?: boolean } | undefined)?.created === true,
       },
     },
   },
 });
 ```
 
-Names starting with `ai_` or `mcp_` throw. If `properties()` throws or its output takes the event over 30,000 bytes, the event is sent without it. `when: always` needs no `when` function. Results reach a rule only when the app sends the tool result back to the model inside the same `aiInteraction`; an app that never executes the tool gets the event with `tool_status: "unknown"`.
+Names starting with `ai_` or `mcp_` throw. If `properties()` throws or its output takes the event over 30,000 bytes, the event is sent without it. Read-only rules with `when: always` need no predicate; write rules use the plan's success predicate. Results reach a rule only when the app sends the tool result back to the model inside the same `aiInteraction`; an app that never executes the tool gets the event with `tool_status: "unknown"`.
 
 ## 9. Classifier (`spec.config.labels_set_by: classifier`)
 
@@ -444,7 +415,7 @@ wrapMcpServer(server, {
   identify: (auth) => ({ userId: auth?.extra?.sub as string, accountId: auth?.extra?.workspace_id as string }), // plan mcp.servers[].identify
   requestContext: false, // off by default when omitted
   // requestContext: { intents: ['debug_delivery', 'build_audience'] }, // only when the plan enables it; without other
-  // eventRules: { tools: { create_audience: 'audience_created' } },   // plan declared tool events
+  // eventRules: plannedWriteRules, // approved success predicates; section 8
   // capabilityRequests: { capabilities: ['bulk_export'] },            // plan capability_requests
 });
 await server.connect(transport);
@@ -468,8 +439,7 @@ const handler = createMcpHandler(buildServer);
 - Supported: `@modelcontextprotocol/sdk` `>=1.31.0 <2.0.0` (protocol up to 2025-11-25) and `@modelcontextprotocol/server` `>=2.0.0 <3.0.0` (also the stateless 2026-07-28, with elicitation through `input_required`), on stdio and Streamable HTTP, plus the deprecated HTTP+SSE on 1.x only.
 - State (`mcp_client_seen` window, call counters, retry hashes, pending elicitations) is in memory per server name, per process: servers rebuilt per request under one name share it, so give each distinct server a unique name. Each replica reports its own `mcp_client_seen`.
 - Flush when the process stops (section 7): the existing shutdown hook for HTTP servers; for stdio, on stdin `end` and `SIGTERM`.
-- `call_index` counts reported calls with no gaps: on 2026-07-28 the `input_required` leg sends no `mcp_tool_called`, and the elicitation retry keeps that leg's `call_index`.
-- A declared tool event follows its `mcp_tool_called` on success and on failure, including a call whose arguments failed validation (`tool_status: error`).
+- Failed or invalid calls send `mcp_tool_called` with `tool_status: error` and `error_type`. The SDK evaluates event-rule predicates on failed calls too; declared mutation events follow only when the result confirms success and the predicate passes.
 - An agent built with this SDK and the OpenAI Agents SDK passes its `interaction_id` to MCP servers with `toolMetaResolver: rudderStackMcpToolMeta()` (from `@rudderstack/ai/openai-agents`) on `MCPServerStdio` / `MCPServerStreamableHttp` / `MCPServerSSE`, so each `mcp_tool_called` joins the answer that made it. It adds `com.rudderstack/trace_id` only when the interaction has a `trace_id`, and `traceparent` only with `linkTraceId: true`. The agent's `tool_breakdown` entries for those tools carry `mcp_server`, read from the Agents SDK function span: keep Agents SDK tracing on (no `tracingDisabled`, no `OPENAI_AGENTS_DISABLE_TRACING`).
 - MCP Events (`mcpEvents: true`, `trackMcpEventSubscription`, `wrapMcpEventSender`) only when the plan turns it on: experimental. A delivery without `subscriptionId` or `eventId` is dropped with one warning per process; a missing `eventName` is sent as `unknown`.
 
@@ -478,12 +448,14 @@ const handler = createMcpHandler(buildServer);
 Per surface, a server-side test that drives the entry point with the app's existing model mock and asserts the captured events through a stub client:
 
 ```ts
-import { configure, flush, type TrackMessage } from '@rudderstack/ai';
+import { flush, type TrackMessage } from '@rudderstack/ai';
 
 const events: TrackMessage[] = [];
-beforeEach(() => {
+let app: Awaited<ReturnType<typeof startApp>>; // app-owned startup test hook
+beforeEach(async () => {
   events.length = 0;
-  configure({ analytics: { track: (m) => void events.push(m) } });
+  // App test hooks: replace the client factory before startup configures switches and SDK.
+  app = await startApp({ analyticsFactory: () => ({ track: (m: TrackMessage) => void events.push(m) }) });
 });
 
 it('sends one answer per chat turn', async () => {
@@ -497,13 +469,6 @@ it('sends one answer per chat turn', async () => {
 
 ## Troubleshooting
 
-| Symptom | Fix |
-|---|---|
-| Warning `no RudderStack client` | `configure({ analytics })` did not run before the first call |
-| One answer split into several `ai_response_received` | calls outside `aiInteraction`, a stream read after the callback returned without `bind`, or a LangChain handler on a model constructor |
-| Events missing from a script or Lambda | `await flush()` before exit |
-| No `total_cost_usd` | no registered price for the model (for Gemini, for its provider `gcp.gemini` / `gcp.vertex_ai`) and no provider-reported cost |
-| No `trace_id` | opt-in: pass `traceId` / `setTraceId()`, or register the span processor with `linkTraceId: true` |
-| `response_text` / `tool_breakdown` entries missing on a large answer | the event was over 30,000 bytes of properties: captured text is dropped first, then breakdown entries from the end |
+Enable `RUDDERSTACK_AI_DEBUG=1` (Node.js debug logger). A no-client warning means configuration ran too late. Other findings: verify's `references/verification.md` §8.
 
-`RUDDERSTACK_AI_DEBUG=1` logs everything the SDK drops or ignores.
+For stateless, missing-client or elicitation cases, load verify's [advanced/mcp-protocol.md](../../rudder-ai-events-verify/references/advanced/mcp-protocol.md).

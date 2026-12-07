@@ -20,7 +20,7 @@ The server SDK sends the prompt, the answer and feedback. The browser sends its 
 
 Escalating to human support has no matching `action_type`: leave it out of AI client actions, or send the app's own product event. Do not force it into another action type.
 
-Either side can opt out of a copy: the plan then omits it (the browser simply does not call `track`; the server endpoint does not call `trackAction`). Client copies are never sampled: if the app samples its browser analytics, send them outside that sampling, since the per-interaction gap needs every row.
+Either side can opt out of a copy: the plan then omits it (the browser simply does not call `track`; server feedback calls stay in place with `serverFeedback: false` in configuration). Client copies are never sampled: if the app samples its browser analytics, send them outside that sampling, since the per-interaction gap needs every row.
 
 Gaps, matched per `interaction_id`: a client prompt with no server prompt means the request never reached the SDK; a server answer with no client answer means it was produced but not shown, or the client event was lost (ad blocker, failed render). The server's `client_disconnected: true` on its answer separates the user leaving from a lost client event. The spec v0.4 SDKs set it when the request closes under their middleware (Node.js middleware, Python ASGI, Go `rudderstackai.Middleware`) or a bound stream is cancelled; Django and Flask (WSGI) cannot see a disconnect, so there a missing client copy stays ambiguous.
 
@@ -54,8 +54,8 @@ function clientResponseStatus(status) {
     case 'cancelled': return 'cancelled';
     case 'blocked': return 'blocked';
     case 'paused': return 'paused';
-    case 'incomplete': return 'error'; // the client enum has no incomplete status
-    default: return undefined; // omit unavailable or unknown statuses from the client event
+    case 'incomplete': return 'incomplete';
+    default: return undefined; // contract violation: do not emit an answer copy until fixed
   }
 }
 ```
@@ -87,22 +87,21 @@ try {
   const data = response.ok ? await response.json() : await response.json().catch(() => ({}));
   conversationId = data.conversationId ?? conversationId;
   interactionId = data.interactionId ?? interactionId;
-  status = data.responseStatus; // final backend status mapped to the client schema, or omitted
+  status = clientResponseStatus(data.response_status ?? data.responseStatus); // required terminal backend status
   if (!response.ok) {
-    status = 'error';
+    if (data.response_status == null && data.responseStatus == null) status = 'error';
     errorKind = response.status >= 500 ? 'http_5xx' : 'http_4xx';
   } else {
-    status = clientResponseStatus(data.response_status ?? status);
     render(data); // the app's existing rendering
   }
 } catch (err) {
   status = err?.name === 'AbortError' ? 'cancelled' : 'error'; // the user pressed stop
   if (status === 'error') errorKind = navigator.onLine ? 'interrupted' : 'offline';
 }
-if (conversationId) trackAi('ai_response_received', {
+if (conversationId && status) trackAi('ai_response_received', {
   interaction_id: interactionId,
   conversation_id: conversationId,
-  response_status: status, // rendered success | error | timeout | cancelled | paused | blocked; unknown omitted by trackAi
+  response_status: status, // required rendered success | error | timeout | cancelled | paused | blocked | incomplete
   client_error_kind: errorKind, // offline | interrupted | http_4xx | http_5xx | agent_error | unknown
   time_to_first_render_ms: Math.round(performance.now() - submittedAt), // streams: at the first chunk shown
 });
@@ -117,49 +116,13 @@ A chat API on another origin needs `credentials: 'include'` (and CORS that allow
 Chat-response switch: replace the helper's `AI_EVENTS_ON` declaration with `let AI_EVENTS_ON` and use this submit variant. Send panel and action events immediately while unknown, preserving their originating turn and context; a panel-only visit may never receive the switch. Read it on success and error responses; an absent field retains the latest known value. Capture the boolean send decision at turn start (unknown or on sends) and use it for both prompt and answer copies, including paused segments; response updates apply to later turns and panel/action events.
 
 ```js
-let interactionId = crypto.randomUUID();
-const submittedAt = performance.now();
-const promptCopy = {
-  conversation_id: conversationId,
-  prompt_source: 'composer',
-  prompt_length: message.length,
-};
-const aiEventsOn = AI_EVENTS_ON !== false; // one boolean send decision for both copies of this turn
-trackAi('ai_user_prompt_created', { ...promptCopy, interaction_id: interactionId }, aiEventsOn);
-let status; // no success default when the backend supplies no final status
-let errorKind;
-try {
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-interaction-id': interactionId },
-    body: JSON.stringify({ message, conversationId }),
-  });
-  const data = response.ok ? await response.json() : await response.json().catch(() => ({}));
-  AI_EVENTS_ON = data.aiEventsEnabled ?? AI_EVENTS_ON; // update future events; keep this turn's snapshot
-  conversationId = data.conversationId ?? conversationId;
-  interactionId = data.interactionId ?? interactionId;
-  status = data.responseStatus; // final backend status mapped to the client schema, or omitted
-  if (!response.ok) {
-    status = 'error';
-    errorKind = response.status >= 500 ? 'http_5xx' : 'http_4xx';
-  } else {
-    status = clientResponseStatus(data.response_status ?? status);
-    render(data);
-  }
-} catch (err) {
-  status = err?.name === 'AbortError' ? 'cancelled' : 'error';
-  if (status === 'error') errorKind = navigator.onLine ? 'interrupted' : 'offline';
-}
-if (conversationId) trackAi('ai_response_received', {
-  interaction_id: interactionId,
-  conversation_id: conversationId,
-  response_status: status,
-  client_error_kind: errorKind,
-  time_to_first_render_ms: Math.round(performance.now() - submittedAt),
-}, aiEventsOn);
+const aiEventsOn = AI_EVENTS_ON !== false; // at turn start
+// Pass aiEventsOn to both prompt and answer trackAi calls.
+// After parsing success or error response:
+AI_EVENTS_ON = data.aiEventsEnabled ?? AI_EVENTS_ON;
 ```
 
-For streamed and hydrated answers, send the answer copy after the final state is rendered on screen, including a turn completed before the stream listener attached. Send one copy per rendered paused or final segment under the same IDs. Measure first render at the first visible response, including a question or approval card. Propagate final server status to the browser (a non-throwing failed result is still failed); if the response contract has no status, omit `response_status` rather than defaulting to success. The submit examples normalise `data.response_status` or `data.responseStatus` through `clientResponseStatus` for that contract; send the copy after the app's render commit, including its error or stopped state.
+For streamed and hydrated answers, send the answer copy after the final state is rendered on screen, including a turn completed before the stream listener attached. Send one copy per rendered paused or final segment under the same IDs. Measure first render at the first visible response, including a question or approval card. Propagate final server status to the browser (a non-throwing failed result is still failed); require a terminal-status response contract on completed and failed responses and stream segments; extend the backend contract when it has no status. An invalid contract must not prevent existing rendering or alter the request result; skip the invalid answer event and fail verification for the missing copy. The submit examples normalise `data.response_status` or `data.responseStatus` through `clientResponseStatus` for that contract; send the copy after the app's render commit, including its error or stopped state.
 
 Stamp cards with the live turn's ID before the done frame, and restore that ID for running turns hydrated after refresh. Gate feedback on the AI-backed reply marker, so guards, greetings and pre-model errors emit no `ai_user_action`. A retraction requires confirmed removal of a stored rating. Capture the session generation and answer context when starting async work; discard stale completions after a workspace/session switch so they cannot overwrite gates, IDs or account context. Normalise app enum spellings (e.g. `trackingPlan` to the catalog's value) at the analytics boundary. Track external answer links as click-throughs too, with kinds only, never URLs.
 

@@ -5,14 +5,14 @@ The plan the setup writes at the repository root, untracked unless the user asks
 Layout, a contract the other skills rely on:
 
 - **Front matter** between `---` lines: `spec_version` and `status` (`draft` | `approved`).
-- **Eleven H2 sections**, exactly these headings in this order: `## What changes`, `## Summary`, `## Breaking and semantic changes`, `## Intents and outcomes`, `## Surfaces`, `## Identity`, `## Cost`, `## Dependencies and blockers`, `## Known limits`, `## Files to change`, `## Config`. Instrument and verify locate content by heading: never rename, reorder, merge or drop one. A section that does not apply says "None" and why.
+- **Four H2 sections**, in order: `## What changes`, `## Decisions and open questions`, `## Files and tests`, `## Config`. Decisions covers surfaces, identity evidence and unresolved questions, costs, exact dependencies/blockers, limits and branch/delivery choices. Include migration deltas only when legacy events exist and label taxonomy only when labels will be populated. Files and tests lists production files, required test files/projects, exact test dependency pins and runner/CI wiring. No filler sections.
 - **`## Config`** holds one fenced `yaml` block with every machine value. It is authoritative: when a section and Config disagree, fix the section. Instrument copies values from it; verify checks against it.
 
-Never put secrets in the file: environment variable names only, never values. No effort estimates, owners, team names or acceptance criteria. Follow-up ticket links are allowed only in `## Known limits`; keep the owner and acceptance criteria in the ticket, not the plan.
+Never put secrets in the file: environment variable names only, never values. No effort estimates, owners, team names or acceptance criteria. Create follow-up tickets only when requested; keep any links beside the applicable limit in Decisions and open questions, with owners and acceptance criteria in the ticket.
 
 ## What changes
 
-The customer-facing summary: first in the file, a screen or less, plain language. Setup drafts it from discovery and shows it first at approval. Instrument repeats it in its final message. Verify regenerates it from captured payloads, adding one redacted before/after JSON pair per changed event with the differing fields marked, as a block ready to paste into a PR body. Six parts, in this order:
+The customer-facing summary: first in the file, a screen or less, plain language. Setup drafts it from discovery and shows it first at approval. Instrument repeats it in its final message. Verify regenerates it from captured payloads as a PR-ready block; include redacted payload pairs only when useful to explain a change. Six parts, in this order:
 
 1. **Events**: table of event, `new` / `changed` / `unchanged` / `removed`, when it fires, count per turn (or per job run).
 2. **Code touched**: one line per file or entry point.
@@ -22,6 +22,8 @@ The customer-facing summary: first in the file, a screen or less, plain language
 6. **Switch off and roll back**: the switch that stops the AI events, the legacy-events switch, and the revert path. With MCP servers (or SDK tracing), say that turning the AI switch off stops their events only after a restart.
 
 ## Example
+
+This abbreviated example follows the four-section contract; derive prose from Config without duplicating it. Real plans list exact file and test infrastructure paths.
 
 ````markdown
 ---
@@ -48,117 +50,21 @@ status: draft                      # draft | approved; only an explicit user app
 - Impact: +4 events per chat turn beside `chatTurnCompleted`; +1 per digest run and per workspace; no extra model calls; flush on shutdown (up to 10 s) and at the end of each digest task (up to 2 s).
 - Switch off: `AI_EVENTS_ENABLED=false` stops every AI event, browser copies included (docs-mcp's `mcp_*` events after a restart); `AI_EVENTS_LEGACY_EVENT=false` stops `chatTurnCompleted`; roll back by reverting the instrumentation commit.
 
-## Summary
+## Decisions and open questions
 
-| Surface | Route | Status |
-|---|---|---|
-| support-chat (chat) | `wrapOpenAI`, one interaction per turn | instrument |
-| nightly-digest (background) | `wrap_anthropic`, one task per run, child task per workspace | instrument |
-| support-widget (client) | client copies through `rudderanalytics` | instrument |
-| docs-mcp (mcp) | `wrapMcpServer` with `identify` | instrument |
+- Surfaces: authenticated chat, browser copies, workspace digest tasks and docs MCP; entry points and integrations in Config.
+- Identity: verified `req.user.id` and browser cookies for chat/feedback; verified token claims for MCP; `ai_system` plus account/on-behalf-of for jobs. Confirmation cites code or a specific answer, never approval. No required identity questions remain in this example.
+- Labels: reuse the app's ticket category (refund_request, order_status, product_question, other); outcomes unpopulated. No classifier.
+- Cost: reuse `src/billing/rates.ts`; missing Claude rates get a TODO and `prices_missing`, without blocking installation.
+- Dependencies: exact SDK/client pins, runtime floors, approved peer bumps and release-age exemptions; no blockers. Details derive from Config and discovery's Install preflight.
+- Migration: `chatTurnCompleted` stays on; requested model, first-call tokens and cumulative cost differ from served model, turn totals and per-turn cost. Run the breaking-change checks below for every legacy field. New feedback requests carry both IDs; chat responses carry IDs and terminal status.
+- Limits: missing prices and per-process MCP state. Branch `feat/ai-events`; server contract changes precede browser delivery.
 
-Branch: `feat/ai-events` (the repo was on `main`). Plan file: untracked; instrument and verify resume from it. Optional: add the line `ai-events.md` to the repo's `info/exclude` yourself; the exclude has not been added.
+## Files and tests
 
-Decided from code (override any): legacy `chatTurnCompleted` keeps sending; prices from the rate table in `src/billing/rates.ts`; the chat tool `create_ticket` is a declared tool event (it changes data); intents reuse `ticket.category`.
-
-## Breaking and semantic changes
-
-| Current event.field | AI event.field | Same or differs | What changes |
-|---|---|---|---|
-| chatTurnCompleted.model | ai_response_received.primary_model | Differs | legacy sends the requested model; `primary_model` is the served one (`requested_model` appears only when they differ) |
-| chatTurnCompleted.promptTokens | ai_response_received.total_input_tokens | Differs | legacy counts the first model call; the AI event sums every call in the tool loop |
-| chatTurnCompleted.completionTokens | ai_response_received.total_output_tokens | Differs | same as above |
-| chatTurnCompleted.latencyMs | ai_response_received.latency_ms | Differs | legacy starts at the model call; the AI event starts when the interaction opens in the route |
-| chatTurnCompleted.costUsd | ai_response_received.total_cost_usd | Differs | legacy is cumulative per conversation; the AI event is per turn, and absent without prices or usable provider-reported cost |
-| chatTurnCompleted.status (`ok`, `failed`) | ai_response_received.response_status | Differs | vocabulary is `success`, `error`, `timeout`, `cancelled`, `paused`, `incomplete`, `blocked`; Stop becomes `cancelled` |
-| chatTurnCompleted.chatId | ai_response_received.conversation_id | Same | |
-| chatTurnCompleted.messageId | ai_response_received.interaction_id | Same | the existing per-answer ID is reused (`interaction_id_source: app`) |
-| chatTurnCompleted.promptLength | ai_response_received.prompt_length (extra property) | Same | carried with `extraProperties` on `end()` |
-
-- Volume and coverage: legacy fires for user turns only; `ai_response_received` also fires for each nightly-digest run and workspace child task (`trigger: system`).
-- Casing and codegen: the repo names events in camelCase and generates typed tracking calls from its tracking plan; AI events are snake_case; the server SDK sends server rows, and the browser catalog gains client events for generated tracking calls.
-- Request and response changes: `POST /api/feedback` starts receiving `interaction_id` and `conversation_id`; `POST /api/chat` returns `x-interaction-id`.
-- Browser copies: the browser sends its own prompt, answer and feedback events (`source: client`) alongside the server's.
-- Background actor: digest runs send `ai_system` with `on_behalf_of`, never a user ID.
-- Failures before the interaction opens (auth, validation) send no AI event; `chatTurnCompleted` never fired for them either.
-- Privacy: `docs/privacy.md` lists analytics fields; add the AI event property groups.
-- Switches: `AI_EVENTS_ENABLED` and `AI_EVENTS_LEGACY_EVENT`, both default on, independent; no removal date for the legacy event.
-
-## Intents and outcomes
-
-Intents:
-
-| Label | Meaning |
-|---|---|
-| refund_request | the user asks for money back on an order |
-| order_status | where an order is, or when it ships |
-| product_question | features, sizing or compatibility of a product |
-| other | anything else |
-
-Outcomes:
-
-| Label | Meaning |
-|---|---|
-| resolved | the answer settled the request |
-| partial | part of the request was handled |
-| unresolved | the request was not handled |
-| escalated | handed to a person |
-| unclear | cannot tell from the turn |
-
-Populated: by the app. It already computes `ticket.category` per turn and maps it with `setIntent` (`src/routes/chat.ts`, `POST /api/chat`); outcomes stay empty (classifier off). With the classifier off and no app mapping, both are never populated.
-
-## Surfaces
-
-| Surface | Kind | Entry point | Model calls | Route |
-|---|---|---|---|---|
-| support-chat | chat | `src/routes/chat.ts:POST /api/chat` | `src/llm.ts:openai` (openai 7.34.0, gpt-4.1-mini) | `wrapOpenAI` |
-| nightly-digest | background | `jobs/digest.py:main` (deploy/crontab) | `jobs/digest.py:client` (anthropic 1.4.0, claude-haiku-4-5) | `wrap_anthropic`, `ai_task` |
-| support-widget | client | `public/app.js:chat form submit` | none | client events |
-| docs-mcp | mcp | `src/mcp/server.ts:server.connect` | none | `wrapMcpServer` |
-
-## Identity
-
-- User: `req.user.id` from `src/middleware/auth.ts`; account: none.
-- Browser: RudderStack JavaScript SDK v3 on `public/index.html`, never calls `identify()`; cookies `rl_anonymous_id`, `rl_session` reach `/api/chat` (same origin).
-- Background: `ai_system`; each workspace child task sets `account_id` and `on_behalf_of`.
-- MCP: OAuth subject `sub` as the user, `workspace_id` as the account.
-
-## Cost
-
-| Model ID | Input / output / cached input per 1M tokens (USD) | Source |
-|---|---|---|
-| gpt-4.1-mini | 0.4 / 1.6 / 0.1 | `src/billing/rates.ts` |
-| claude-haiku-4-5 | TODO | none in the repo |
-
-Every model ID constant in the repo, Bedrock geo-prefixed IDs included. claude-haiku-4-5 has no rate: its calls record tokens without `total_cost_usd` until the customer fills the `TODO` instrument leaves at the price config (known limit `prices_missing`); verify checks the cost path with dummy prices. Cache reads and writes are priced at `input_per_mtok` unless the entry sets `cached_input_per_mtok` / `cache_write_per_mtok`: for a model whose provider charges more for cache writes (Anthropic), a missing `cache_write_per_mtok` understates the cost.
-
-## Dependencies and blockers
-
-- `@rudderstack/ai` 0.10.0 (npm, exact pin); `rudderstack-ai` 0.10.0 (uv, exact pin): the latest when this plan was written.
-- Registry and auth: public npm and PyPI; no private registry.
-- Release-age gates: pnpm `minimumReleaseAge: 10080` (minutes, so 7 days); `@rudderstack/ai` 0.10.0 is less than 7 days old when this plan is written, so it needs a `minimumReleaseAgeExclude` entry until it ages past the gate.
-- Peer ranges: `openai` 7.34.0 is inside `>=7.0.0 <8.0.0`; `@rudderstack/rudder-sdk-node` 3.0.14 is below `>=3.0.16`: upgrade it to 3.0.16 in the same change.
-- Blockers: none.
-
-## Known limits
-
-- Intent lists are static: review them before launch and again once `other` grows.
-- Missing prices: claude-haiku-4-5 sends no `total_cost_usd` until its rate is added.
-- MCP state is per server name, per process: docs-mcp runs on several replicas.
-
-## Files to change
-
-- `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`
-- `pyproject.toml`, `uv.lock`
-- `src/analytics.ts`
-- `src/llm.ts`
-- `src/routes/chat.ts`
-- `src/routes/feedback.ts`
-- `src/mcp/server.ts`
-- `jobs/digest.py`
-- `public/app.js`
-- `analytics/tracking-plan.yaml`
-- `src/generated/analytics.ts` (regenerate with the repo's generator after catalog changes)
+- Production: analytics startup, model wrappers, chat/feedback routes, MCP server, digest job and browser handlers named in Config; manifests/lockfiles, browser catalog and generated client.
+- Tests: `tests/chat.test.ts`, `tests/mcp.test.ts`, `tests/browser.test.ts`, `tests/test_digest.py`; list exact new test projects, dependencies and runner/CI paths if discovery finds them necessary. These examples use the repo's existing runner and dependencies.
+- Exercise each distinct finalization path through the real SDK, joins, switches and required resume-cost tests; reuse qualifying tests.
 
 ## Config
 
@@ -295,7 +201,7 @@ spec:
         session_mode: stateful
         processes: several
         identify: { auth: "requireBearerAuth (src/mcp/auth.ts)", user_id: auth.extra.sub, account_id: auth.extra.workspace_id }
-        request_context: { enabled: false, intents: [search_docs, read_page, other], user_sentiment: true }
+        request_context: { enabled: false }
         tools: [search_docs, get_page]
         resources: []
         prompts: []
@@ -312,9 +218,9 @@ spec:
 
 Values not shown in the example:
 
-- `sdks[].language`: `node | python | go | dotnet`. .NET uses `package: RudderStack.AI`, `version: "0.18.0"`, `package_manager: dotnet`, `runtime` with the detected .NET version/target framework, and full NuGet integration IDs in `extras` (not Python extras). Example: `{ language: dotnet, path: src/Server, package: RudderStack.AI, version: "0.18.0", extras: [RudderStack.AI.OpenAI, RudderStack.AI.Extensions.AI, RudderStack.AI.ModelContextProtocol], package_manager: dotnet, runtime: "net8.0 (Server.csproj)" }`; select only the packages used, all at the core version. Record `.csproj`, central `Directory.Packages.props` and enabled `packages.lock.json` paths under Files to change.
-- `sdks[].version`: the exact latest published release resolved in setup step 2.3, or a user-named unreleased exact target (Dependencies and blockers notes that install waits for publication) (Node.js/Python 0.10.0 / Go v0.6.0 or later; .NET 0.18.0 for these recipes). `runtime` for Go: the `go` line of that version's `go.mod`. `extras`: Python extras, or Go integration modules with their exact versions, resolved in step 2.3 like the root (`[rudderopenai@v0.3.2, rudderotel@v0.1.1]`); instrument installs those versions only. `package_manager`: `npm | pnpm | yarn | bun | deno | uv | poetry | pip | go | dotnet`. Deno keeps `language: node`, records its exact detected version in `runtime`, and uses `deno.lock`.
-- `server_dependency`: `{ repo, plan, pr_order: server_first, response_changes: [{ path, symbol, fields }] }` for a separate backend; `repo` and `plan` identify its repo and AI events plan, `response_changes` lists backend contract changes needed by this browser (IDs and switch field). Describe them under Breaking and semantic changes and Dependencies and blockers; Files to change lists only this repo's files and the server-first PR split.
+- `sdks[].language`: `node | python | go | dotnet`. .NET uses `package: RudderStack.AI`, `version: "0.18.0"`, `package_manager: dotnet`, `runtime` with the detected .NET version/target framework, and full NuGet integration IDs in `extras` (not Python extras). Example: `{ language: dotnet, path: src/Server, package: RudderStack.AI, version: "0.18.0", extras: [RudderStack.AI.OpenAI, RudderStack.AI.Extensions.AI, RudderStack.AI.ModelContextProtocol], package_manager: dotnet, runtime: "net8.0 (Server.csproj)" }`; select only the packages used, all at the core version. Record `.csproj`, central `Directory.Packages.props` and enabled `packages.lock.json` paths under Files and tests.
+- `sdks[].version`: the exact latest published release resolved in setup step 2.3, or a user-named unreleased exact target (dependency decisions note that install waits for publication) (Node.js/Python 0.10.0 / Go v0.6.0 or later; .NET 0.18.0 for these recipes). `runtime` for Go: the `go` line of that version's `go.mod`. `extras`: Python extras, or Go integration modules with their exact versions, resolved in step 2.3 like the root (`[rudderopenai@v0.3.2, rudderotel@v0.1.1]`); instrument installs those versions only. `package_manager`: `npm | pnpm | yarn | bun | deno | uv | poetry | pip | go | dotnet`. Deno keeps `language: node`, records its exact detected version in `runtime`, and uses `deno.lock`.
+- `server_dependency`: `{ repo, plan, pr_order: server_first, response_changes: [{ path, symbol, fields }] }` for a separate backend; `repo` and `plan` identify its repo and AI events plan, `response_changes` lists backend contract changes needed by this browser (IDs and switch field). Describe them under migration deltas and dependency decisions; Files and tests lists only this repo's files and the server-first PR split.
 - `rudderstack.client`: `existing | new` (new adds `rudder-sdk-node` / `rudder-sdk-python`; .NET core already depends on `RudderAnalytics`, so reuse it).
 - `config.capture_content: true` sends prompt, answer and feedback text, score explanations and MCP `call_reason` / `capability_detail` (masked); with a client surface the browser copies may carry prompt and feedback text too, masked the same way, never answer text.
 - `config.sample_rates`: `{event_name: rate}` (0 to 1); omit `ai_response_received` so answers stay unsampled. Keep client copies unsampled; configure resumed workers with the same rates.
@@ -322,20 +228,20 @@ Values not shown in the example:
 - `config.emit_task_started`: boolean, default `false`; optional new-background-run event, never on resume.
 - `surfaces[].agent_version_source`, `variant_source`, `confidence_source`, `compaction_source`: app expressions / hooks, only when present; confidence is `low | medium | high`. `surfaces[].limit_reached`: `{ path, symbol, limit_type, feature }` for an existing app-enforced limit.
 - `surfaces[].call_options`: `{ call_purpose, fallback_used, byok }`, only when known; apply to the planned wrapper or manual calls.
-- `config.labels_set_by`: `classifier` (`classifier.enabled: true`), `app` (the app calls `setIntent` / `setOutcome` or `trackScore`; the Intents and outcomes section names where), `none` (never populated).
+- `config.labels_set_by`: `classifier` (`classifier.enabled: true`), `app` (the app calls `setIntent` / `setOutcome` or `trackScore`; the label taxonomy names where), `none` (never populated).
 - `config.classifier`, when enabled: `{ enabled: true, provider: anthropic | openai | custom, model, intent_summary: false, timeout_ms: 5000 }`, run on the app's own client and key. `intent_summary` is free text: personal data.
 - `config.event_rules[]`: tool call to the app's own product event (never `ai_*`); `when: always | result_seen`. `[]` when none.
 - `config.scores.evaluator`: `none | hook` (configure `evaluator`, the app's own judge) `| manual` (`trackScore` calls).
 - `config.server_feedback: false` only with `client_events.opt_out: [server_feedback]`.
 - `config.prices[]`: USD per 1M tokens, one entry per model ID the app sends. `config.unpriced_models[]`: model IDs with no rate yet. Optional keys: `cache_write_per_mtok` (cache writes; without it the SDKs price them at `input_per_mtok`, so set it for Anthropic or Bedrock models with prompt caching), `cache_write_1h_per_mtok` (defaults to `cache_write_per_mtok`), `tier_multipliers: { batch: 0.5, fast: 2 }`, `long_context: { threshold_tokens, input_per_mtok, output_per_mtok }`, `server_tool_per_call: { web_search: 0.01 }`, `provider` (only to price one provider; `gcp.gemini` and `gcp.vertex_ai` are priced separately, `google` / `google.vertex` are aliases).
-- `surfaces[].type`: `chat | background | client | mcp`, also used for Kind in the Surfaces section. `status`: `instrument | skipped | blocked | unsupported`; `reason` required unless `instrument`.
+- `surfaces[].type`: `chat | background | client | mcp`, also used for Kind in the surface decisions. `status`: `instrument | skipped | blocked | unsupported`; `reason` required unless `instrument`.
 - `surfaces[].surface`: `web | mobile | slack | teams | email | chatgpt_app | claude_app | ide | api | other`, or `per request: <expression>`.
 - `surfaces[].integration`: `wrapOpenAI | wrapAnthropic | wrapGoogleGenAI | wrapBedrock | rudderstackMiddleware | RudderStackCallbackHandler | trackMessages | trackedQuery | trackedRun | recordCall | instrument_litellm` (Python: snake_case names, except `trackMessages` -> `tracked_messages`); Go: `rudderopenai | rudderanthropic | ruddergenai | rudderbedrock | RecordCall`; .NET: `AddRudderStack | UseRudderStack | RecordCall` (`WithRudderStack` for MCP).
 - `surfaces[].input_method`: `text` (default) `| voice | button`; one-shot features (generate, suggest, autofill, summarize, rewrite, translate, fix) use `button` with `conversation_id_source: interaction_id`: enable `oneShot: true` / `one_shot=True` / `OneShot: true` without an explicit or context conversation ID; the SDK defaults it to the interaction ID.
 - `surfaces[].pauses[]`: `{ path, symbol, pause_reason, reported_by: integration | app, resume: in_process | snapshot, snapshot_source }` for each human-in-the-loop stop. The app pauses with that reason; resume in process or persist the JSON snapshot with the run state and restore it across workers. Each pause sends segment totals under the same `interaction_id`; the final answer adds `pause_count` and `total_paused_ms`. Integration-reported pauses need no duplicate event.
 - `surfaces[].unit`: `interaction` (one per user turn) `| task` (one per run). `flush`: `shutdown | task | per-run`. `client_disconnect`: `middleware | bound-stream | none` (Django/Flask: known limit). `attachments: true` passes `attachment_count` / `attachment_types` (kinds only).
-- `surfaces[].response_changes[]`: `{ path, symbol, fields }` for returned conversation/interaction IDs or the effective switch value, including error responses after the interaction opens; name the contract change under Breaking and semantic changes.
-- `surfaces[].usage_baseline_source`: `{ mode: persist | resumed_no_cost | memory, session_id_source, resume_source, path, symbol }` for Claude Agent SDK session resume. `persist` stores the result usage snapshot per session durably and passes it back as the baseline (recommended); `resumed_no_cost` means no durable baseline: mark resumed turns; a cached in-process baseline can still supply per-turn reported cost. Without either baseline, the fallback omits cost without registered prices and can undercount subagent usage. `memory` keeps snapshots only in-process and must mark turns resumed when a snapshot is missing. Name the choice under Cost and record `claude_resume_cost_omitted` or `claude_resume_baseline_memory` under Known limits when that choice applies.
+- `surfaces[].response_changes[]`: `{ path, symbol, fields }` for returned conversation/interaction IDs or the effective switch value, including error responses after the interaction opens; name the contract change under migration deltas.
+- `surfaces[].usage_baseline_source`: `{ mode: persist | resumed_no_cost | memory, session_id_source, resume_source, path, symbol }` for Claude Agent SDK session resume. `persist` stores the result usage snapshot per session durably and passes it back as the baseline (recommended); `resumed_no_cost` means no durable baseline: mark resumed turns; a cached in-process baseline can still supply per-turn reported cost. Without either baseline, the fallback omits cost without registered prices and can undercount subagent usage. `memory` keeps snapshots only in-process and must mark turns resumed when a snapshot is missing. Record the choice and applicable `claude_resume_cost_omitted` or `claude_resume_baseline_memory` limit in Decisions and open questions.
 - `surfaces[].app_detected_failures[]`: `{ path, symbol, status, error_type, block_reason }` where the app catches a failure or declines an answer and returns normally; explicitly end it with that status. `blocked` uses `block_reason: guardrail | policy | unsupported | skipped | other`, without `error_type`; failure statuses use `error_type`.
 - `surfaces[].extra_properties`: a map of nonstandard answer property names to source expressions for `end({ extraProperties })` / `end(extra_properties=...)`; no content under any casing (`prompt_text`, `promptText`, `PromptText`) or SDK-owned fields; do not rely on the SDK's name guard.
 - `surfaces[].trigger_source`: `schedule | webhook | queue | slack | agent | api | user | mcp_event`; with `mcp_event`, `trigger_event_id_source` is the update's `event_id`. `anonymous_id_source`: a stable per-tenant ID for multi-tenant jobs; `null` keeps `ai_system`.
@@ -343,13 +249,13 @@ Values not shown in the example:
 - `tracing.tool`: `none | langfuse | langsmith | opentelemetry`; `trace_id_source` e.g. `langfuse.getCurrentTraceId() (src/tracing.ts)`, `SDK span processor, linkTraceId: true` (Node.js; Python `link_trace_id=True`), `rudderotel.TraceID` (Go).
 - `client_events.interaction_id_minted_by`: `client` (`crypto.randomUUID()` per prompt, sent to the server) `| app | sdk` (read from the chat response); matches the chat surface's `interaction_id_source`. `events[]` may also list `ai_user_action` with `clicked_through` (browser only; `card_kind` and `target_type`, never a URL), `accepted | rejected | edited`, and `ai_assistant_opened`. `opt_out`: `client_prompt | client_response | client_feedback | server_feedback`.
 - `client_events.switch_source`: `{ path, symbol, value }` identifying where the browser reads the effective backend AI events switch, e.g. `{ path: src/api/config.ts, symbol: loadConfig, value: response.aiEventsEnabled }` on an existing API response; send while unknown and drop only when known off. It follows the server switch; an absent field retains the latest known value.
-- `client_events.tracking`: `{ mode: raw | generated, catalog_path, client_path }`; `raw` is the default without codegen. `generated` adds the planned client events and properties to the catalog and uses the generated client; list catalog, generated output and handlers under Files to change.
+- `client_events.tracking`: `{ mode: raw | generated, catalog_path, client_path }`; `raw` is the default without codegen. `generated` adds the planned client events and properties to the catalog and uses the generated client; list catalog, generated output and handlers under Files and tests.
 - `mcp.servers[].sdk`: `@modelcontextprotocol/sdk | @modelcontextprotocol/server | mcp | github.com/modelcontextprotocol/go-sdk | github.com/mark3labs/mcp-go | ModelContextProtocol`. `integration`: `wrapMcpServer | wrap_mcp_server | WrapMCPServer | ruddermcpgo.WrapServer | WithRudderStack`. `transport`: `stdio | streamable_http | sse`. `session_mode`: `stateful | stateless` (stateless also covers a server built per request). `processes`: `one | several`. One entry per endpoint, each with a distinct `name`. `identify` is empty for stdio without auth (`ai_system`). `event_rules`: declared tool events, never `ai_` or `mcp_` names. `legacy_events`: hand-built `mcp_<method>_*` events, mapped like `legacy_events`. `agent_meta[]`: `{ path, symbol, helper: rudderStackMcpToolMeta }` for agents in the repo that call these servers.
 - .NET MCP: `language: dotnet`, `sdk: ModelContextProtocol`, `sdk_version` at the app's approved exact provider version, `integration: WithRudderStack`. Map `request_context.enabled` to `McpRequestContextOptions.Enabled` explicitly. Optional `feedback_requests: { enabled: true, capabilities: [...] }` maps to `FeedbackRequests`; `capability_requests` maps to the deprecated `CapabilityRequests`. Never enable both. Record separate server hosts/registrations when endpoint options must differ: another `WithRudderStack` on one service collection replaces its options.
 - Stateless tools that take workspace/account arguments: record the tool-name-to-argument mapping under `mcp.servers[].identify.account_id`; `identify` receives the tool name and arguments and sets the account per call to the workspace the tool acts on; the verified token still sets user identity. Record `mcp.servers[].client_info_source`: initialize `clientInfo`, per-call `_meta` clientInfo, or `resolveClient` / `resolve_client` / `ClientInfo`, with `path`, `symbol` and the trusted source (e.g. an app-trusted User-Agent).
 - `known_limits`: ids from "Known limit ids" below, only those that apply.
 
-A browser-only plan keeps all eleven sections; server-only sections say "None: implemented by the server dependency". Set `sdks: []`, omit `rudderstack` and server switches, keep only browser-relevant `config` (`capture_content: false` by default), list only local client surfaces, and include `server_dependency`, `client_events.switch_source` and `client_events.tracking`. If local legacy events exist, keep their independent switch in `switches.legacy_events_env`. Server instrumentation and response contract changes land first; browser verification then joins captures from that backend. A mixed repo uses the normal layout with `server_dependency` only for its separate backend surfaces.
+A browser-only plan uses the same four sections; Decisions names the server dependency instead of repeating its implementation. Set `sdks: []`, omit `rudderstack` and server switches, keep only browser-relevant `config` (`capture_content: false` by default), list only local client surfaces, and include `server_dependency`, `client_events.switch_source` and `client_events.tracking`. If local legacy events exist, keep their independent switch in `switches.legacy_events_env`. Server instrumentation and response contract changes land first; browser verification then joins captures from that backend. A mixed repo uses the normal layout with `server_dependency` only for its separate backend surfaces.
 
 Browser-only Config variant (other applicable keys stay as above):
 
@@ -376,7 +282,7 @@ Omit a block that does not apply (no browser: no `client_events`; no MCP server:
 
 ## Known limit ids
 
-Ids for Config `known_limits`; the plan's Known limits section names each one that applies in a line about this app. Every accepted trade-off gets a follow-up ticket; record its link only in the plan's `## Known limits`, alongside the limit row. Keep the owner and acceptance criteria in the ticket, not the plan.
+Ids for Config `known_limits`; the plan's limit decisions name each one that applies in a line about this app. Apply the ticket policy above.
 
 | Id | Limit |
 |---|---|
@@ -394,7 +300,7 @@ Ids for Config `known_limits`; the plan's Known limits section names each one th
 | `dotnet_platform` | .NET 8+, no trimming/Native AOT or OpenTelemetry exporter; trace IDs passed explicitly; process-exit flush is best effort; RudderAnalytics cannot report queue-full or set span message IDs. |
 | `dotnet_ichatclient` | IChatClient loses gateway header-only cost/served-model details; its OpenAI adapter cannot retry rejected stream-usage parameters and can reject custom tools, missing tool-call IDs or partial streamed arguments before tracking. |
 | `dotnet_mcp` | Requests rejected before C# message filters are not tracked; stdio has no HTTP claims/headers; negotiated protocol must be checked. Request context is off by default and must be enabled explicitly. `FeedbackRequests` uses `submit_feedback`; deprecated `CapabilityRequests` uses `request_capability`, never both. |
-| `dotnet_verification` | .NET Recorder captures only Track; other methods throw NotSupportedException (use the mock data plane). No .NET check/what-changes CLI, and released checkers reject `ai-sdk-dotnet`: run structural checks, report schema as not verified, and do not try several checker versions. |
+| `dotnet_verification` | .NET Recorder captures only Track; other methods throw NotSupportedException (use the mock data plane). |
 | `go_integrations` | Go covers OpenAI, Anthropic, Google Gen AI and Bedrock clients plus `RecordCall`; no LangChain, agent-framework or Vercel AI SDK integrations; Google Gen AI retries, and openai-go / anthropic-sdk-go connection-error retries outside an interaction, are recorded per attempt; streams must be read inside the interaction. |
 | `trace_id_opt_in` | `trace_id` is sent only when the app passes it, or with the SDK's span processor and `linkTraceId: true` / `link_trace_id=True` (Go: `WithTraceIDFrom(rudderotel.TraceID)`). Go MCP servers always take it from the request `_meta` `traceparent` / `com.rudderstack/trace_id`. |
 | `requested_model_false_positive` | `requested_model` is sent only by the OpenAI, Anthropic and Google Gen AI integrations, the Vercel AI SDK, LiteLLM and `recordCall` when the app passes it; Anthropic models through Bedrock or Vertex AI IDs can carry it although the same model served the call (Node.js 0.6.0 normalises these IDs and sends none). |
@@ -404,18 +310,20 @@ Ids for Config `known_limits`; the plan's Known limits section names each one th
 
 ## Field rules
 
-- `status` is `draft` until approval (setup SKILL.md step 2.6); then `approved`. After approval, a route change, a file outside Files to change, or any other change to what gets instrumented (surfaces, identity, config, events, legacy migration) sets `status: draft` and needs a new approval before commit. Refreshing `path` / `symbol` references after code moves does not.
+- On resume, setup moves an approved old-layout plan (including 0.0.10's `## Files to change`) to the current headings, keeping approved decisions and file entries unchanged. Add the required test scope under `## Files and tests`, set `status: draft`, show the additions and ask for approval again before instrument runs.
+- Approval changes only `status`; it never answers open questions or confirms identity. Keep `draft` while blocking questions remain. Set `identity.*.confirmed` only from cited code or a specific user answer; `identity.open_questions` must be empty and every required identity source confirmed before approval. Setup step 2.6 controls explicit approval. After approval, a route change, a production file outside Files and tests, or any other change to what gets instrumented (surfaces, identity, config, events, legacy migration) sets `status: draft` and needs a new approval before commit. Refreshing `path` / `symbol` references after code moves does not.
+- Required test infrastructure for approved surfaces is in scope: setup lists exact test files/projects, test dependencies and runner/CI wiring under Files and tests, and instrument implements them. If discovery missed required infrastructure, add its exact paths to the plan; unrelated production changes need reapproval.
 - References use `path` plus `symbol` (route, function, variable). Use `path:line` only in chat; lines go stale.
-- `spec.config.intents`: for chat surfaces, 3 to 10 snake_case labels drafted from system prompts, tool descriptions, routes and docs, never from production data, plus `other` last. Background-only apps with the classifier off: `[other]`. The SDK adds `other` itself, so instrumentation passes the list without it.
+- `spec.config.intents`: when labels will be populated, 3 to 10 snake_case labels drafted from system prompts, tool descriptions, routes and docs, never from production data, plus `other` last. With labels unpopulated, omit taxonomy; Config may keep `[other]`. The SDK adds `other` itself, so instrumentation passes the list without it. Labels known before finalization use `setIntent` / `setOutcome`; a later category uses `trackScore` with the answer IDs, `evaluation_name` (e.g. `topic`), `score_label` and `evaluator: model` or `code` (`scores.evaluator: manual`). It joins the answer instead of changing its intent. A classifier needs prompt or answer text.
 - `spec.config.event_rules[].when`: `result_seen` fires only after the app sends the tool's result back to the model in the same interaction; use it when the app runs the tool loop, else `always`. For write tools, inspect every success return for no-op results (`created: false`, `status: "skipped"`, already connected, blocked) and record the result-aware predicate beside the rule; apply the same rules to every endpoint exposing that tool.
 - .NET `when` above is firing time, not the `ToolEventRule.When` predicate (`Func<object?, object?, bool>?`, arguments then result). Record the actual result shape and an explicit success condition beside the rule; make its `## What changes` row match. MCP gives parsed JSON or `null`, not the raw text: plan a structured result if needed. Example: `refund_processed` fires only for JSON `refunded: true`, using the predicate in `rudder-ai-events-instrument` `references/dotnet.md`; failed/not-found/no-op/missing results send none.
-- `spec.config.prices`: rates from the app's own code or given by the user; never looked up, never from an internal list. Every other model ID goes in `unpriced_models`: events carry tokens and no `total_cost_usd` unless usable provider-reported cost exists (e.g. a gateway or the Claude Agent SDK); one successful call with neither prices nor usable reported cost drops cost for the whole turn, instrument leaves a `TODO` at the price config, and verify uses dummy prices. Never a blocker. Claude Agent SDK new-session cost needs no prices; resumed-session cost requires `surfaces[].usage_baseline_source`: persist the snapshot per session and pass it back as the baseline, or mark resumed without a durable baseline. A cached in-process baseline can still supply per-turn reported cost; without either baseline, cost needs registered prices and subagent usage can be undercounted. In-memory snapshots break across pods/restarts; record that limit and the customer's choice under Cost.
+- `spec.config.prices`: rates from the app's own code or given by the user; never looked up, never from an internal list. Every other model ID goes in `unpriced_models`: events carry tokens and no `total_cost_usd` unless usable provider-reported cost exists (e.g. a gateway or the Claude Agent SDK); one successful call with neither prices nor usable reported cost drops cost for the whole turn, instrument leaves a `TODO` at the price config, and verify uses dummy prices. Never a blocker. Claude Agent SDK new-session cost needs no prices; resumed-session cost requires `surfaces[].usage_baseline_source`: persist the snapshot per session and pass it back as the baseline, or mark resumed without a durable baseline. A cached in-process baseline can still supply per-turn reported cost; without either baseline, cost needs registered prices and subagent usage can be undercounted. In-memory snapshots break across pods/restarts; record that limit and the customer's choice under Decisions and open questions.
 - `surfaces[].interaction_id_source`:
   - `sdk`: the SDK mints it.
   - `client`: the browser mints a UUID v4 per prompt and sends it (header `x-interaction-id` or a body field); the server validates it is a UUID before passing it, else lets the SDK mint one.
   - `app`: an ID the app already mints per answer and the client already holds (a turn or message ID). Prefer it when it exists: a legacy per-answer ID (`messageId`, `turnId`) then maps to `interaction_id`.
   - In every case the server returns the ID it used (response field or `x-interaction-id` header).
-- `surfaces[].feedback[].request_changes`: `trackAction` needs `interaction_id` and `conversation_id`; list them when the endpoint does not receive them today, and name the request change under Breaking and semantic changes.
+- `surfaces[].feedback[].request_changes`: `trackAction` needs `interaction_id` and `conversation_id`; list them when the endpoint does not receive them today, and name the request change under migration deltas.
 - Feedback eligibility: mark AI-backed replies and suppress actions on greetings, guards and pre-model errors. Emit `feedback_retracted` only after a stored rating was actually removed (check affected rows); repeated deletion sends no retraction.
 - `surfaces[].status`: `skipped` (user chose not to, no browser SDK, or dev-only CLI/REPL with no user identity recommended in the batched questions, override any), `blocked` (runtime or library version, or an unsupported MCP SDK), `unsupported` (no SDK for the language or framework: AI events sent from Java, Ruby, PHP or raw HTTP, and mobile RudderStack SDKs; the reason names which, and setup offers the spec-only tracking-plan path).
 - `surfaces[]` with `type: mcp` carry only `id`, `type`, `status`, `reason`, `feature` and `entry_points`; the rest is under `mcp.servers[]` with the same `surface_id`.
