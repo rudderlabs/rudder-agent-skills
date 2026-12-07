@@ -56,7 +56,7 @@ Next: <fixes, or: open the PR with the What changes block below>
 <## What changes block>
 ```
 
-.NET: use `INCOMPLETE` when structural checks pass, with `schema NOT VERIFIED` and the unsupported `ai-sdk-dotnet` wrapper reason under Not verified.
+.NET: when every applicable structural check and app test passes, report `AI events verification: INCOMPLETE (schema NOT VERIFIED: no checker accepts ai-sdk-dotnet)`. Keep `schema NOT VERIFIED` in Checks and the reason under Not verified. A failed structural check or app test is FAIL: report FAIL and return to `rudder-ai-events-instrument` for fixes. For the INCOMPLETE result, do not propose a commit or PR: tell the user the structural checks and app tests passed, the schema check is unavailable for .NET, and they can review and commit the change themselves, putting the verification line in their PR body, until a .NET checker ships.
 
 ## Common failures
 

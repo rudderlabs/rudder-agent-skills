@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **`rudder-ai-events` 0.0.9.** Added .NET SDK 0.18.0 (spec v0.4) coverage to setup, instrument and verify: NuGet and ASP.NET Core discovery, exact core/integration pins, OpenAI and IChatClient tracking, interactions, tasks, feedback, official C# MCP servers, identity and bounded shutdown. Verification uses the Track-only .NET recorder or mock data plane with a pinned Node.js, Python or Go checker; integration, platform and checker gaps are documented as limits. Updated SDK listings and marketplace descriptions.
+- **`rudder-ai-events` 0.0.9.** Added .NET SDK 0.18.0 (spec v0.4) coverage to setup, instrument and verify: NuGet and ASP.NET Core discovery, exact core/integration pins, OpenAI and IChatClient tracking, interactions, tasks, feedback, official C# MCP servers, identity and bounded shutdown. Verification uses the Track-only .NET recorder or mock data plane and the structural checks in `rudder-ai-events-verify` (`rudder-ai-events-verify/references/verification.md` section 6); skip incompatible checkers and report `schema NOT VERIFIED` because no released checker accepts `ai-sdk-dotnet`. Integration, platform and checker gaps are documented as limits. Updated SDK listings and marketplace descriptions.
 
 - **`rudder-cli` 0.0.6, `rudder-core` 0.0.14, `rudder-mcp` 0.0.5; `docs/installation.md`, `templates/AGENTS.md`.**
   Sign in rudder-cli with the browser flow of `rudder-cli auth login`, which needs rudder-cli 2.0.0 or later (CFD-107).
