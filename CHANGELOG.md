@@ -26,6 +26,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-ai-events` 0.0.10** — added production fill-rate audits against legacy
+  calls, stateless MCP per-call account and client-info planning, follow-up
+  tickets for accepted trade-offs, tool-result error classification and
+  server-version coverage. Review fixes require MCP-capable SDK pins
+  (`@rudderstack/ai` / `rudderstack-ai` 0.10.0, `ai-sdk-go` v0.6.0),
+  retain verified user identity with per-call workspace mapping, and audit
+  unique call pairs and lost workspace identity. MCP `request_context` is
+  opt-in from those SDKs: plans default it off and verify expects it only
+  when enabled.
+  Production lessons add provider/model and legacy-cost checks, legacy-table consumers, background attribution and per-user panel parity; setup and instrumentation preserve non-content extras, feedback and client events while the server switch is unknown.
+
 - **`rudder-ai-events` 0.0.9.** Added .NET SDK 0.18.0 (spec v0.4) coverage to setup, instrument and verify: NuGet and ASP.NET Core discovery, exact core/integration pins, OpenAI and IChatClient tracking, interactions, tasks, feedback, official C# MCP servers, identity and bounded shutdown. Verification uses the Track-only .NET recorder or mock data plane and the structural checks in `rudder-ai-events-verify` (`rudder-ai-events-verify/references/verification.md` section 6); skip incompatible checkers and report `schema NOT VERIFIED` because no released checker accepts `ai-sdk-dotnet`. Integration, platform and checker gaps are documented as limits. Updated SDK listings and marketplace descriptions.
 
 - **`rudder-cli` 0.0.6, `rudder-core` 0.0.14, `rudder-mcp` 0.0.5; `docs/installation.md`, `templates/AGENTS.md`.**
@@ -56,17 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`rudder-mcp`.** Add a plugin README (contents, install, data handling) for
   directory submissions.
-
-- **`rudder-ai-events` 0.0.9** — added production fill-rate audits against legacy
-  calls, stateless MCP per-call account and client-info planning, follow-up
-  tickets for accepted trade-offs, tool-result error classification and
-  server-version coverage. Review fixes require MCP-capable SDK pins
-  (`@rudderstack/ai` / `rudderstack-ai` 0.10.0, `ai-sdk-go` v0.6.0),
-  retain verified user identity with per-call workspace mapping, and audit
-  unique call pairs and lost workspace identity. MCP `request_context` is
-  opt-in from those SDKs: plans default it off and verify expects it only
-  when enabled.
-  Production lessons add provider/model and legacy-cost checks, legacy-table consumers, background attribution and per-user panel parity; setup and instrumentation preserve non-content extras, feedback and client events while the server switch is unknown.
 
 - **`rudder-ai-events` 0.0.7** — tightened setup, instrumentation and verification
   with rollout lessons: install and Agent SDK upgrade preflight, durable usage
