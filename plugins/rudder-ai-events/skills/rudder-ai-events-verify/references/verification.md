@@ -8,17 +8,31 @@ Checker/runtime selection and older-SDK handling: §1. The mock server is Python
 
 ## 1. Checker
 
-Checkers and recorders ship with Node.js/Python SDKs 0.9.0+ and Go v0.5.1+; .NET 0.18.0 has a Track-only recorder. For an older non-.NET SDK, resolve an exact published checker pin in scratch and import its Recorder there. Three equivalent commands: the same flags, the same output lines, the same exit codes (0 pass, 1 a check failed, 2 bad usage or an unreadable file). The released checkers accept 0.3.0 and 0.4.0 captures except .NET (below); v0.4 events must carry 0.4.0 fields only when the plan pins a v0.4 SDK. Each validates against the spec schema and the browser-event schema it ships, so no schema download is needed. Use the one matching the app's runtime, at the plan's SDK version or latest from scratch for an older SDK.
+Checkers and recorders ship with Node.js/Python SDKs 0.9.0+ and Go v0.5.1+; .NET has a Track-only recorder and a separate checker tool. For an older non-.NET SDK, resolve an exact published checker pin in scratch and import its Recorder there. The four checkers use the same flags, output lines and exit codes (0 pass, 1 a check failed, 2 bad usage or an unreadable file). They accept 0.3.0 and 0.4.0 captures; v0.4 events must carry 0.4.0 fields only when the plan pins a v0.4 SDK. Each validates against its bundled spec and browser-event schemas, so no schema download is needed. Use the checker matching the app's runtime, at the plan's SDK version or an exact latest published version from scratch for an older non-.NET SDK.
+
+.NET checker selection: use `RudderStack.AI.Check` 0.19.0 (the minimum tool release), independently of the app's planned exact `RudderStack.AI` core/integration versions (0.18.0 or later); do not upgrade app packages to match the checker. Run .NET captures with the .NET checker, without depending on Node.js/Python/Go releases accepting `ai-sdk-dotnet`.
 
 | Runtime | Check | What changes |
 |---|---|---|
 | Node.js 24+ | `npx -y @rudderstack/ai@<VERSION> check events.jsonl [flags]` | `npx -y @rudderstack/ai@<VERSION> what-changes before.jsonl events.jsonl` |
 | Python 3.12+ | `uv run --no-project -p 3.12 --with "rudderstack-ai[check]==<VERSION>" python -m rudderstack.ai.check events.jsonl [flags]` | the same with `python -m rudderstack.ai.check what-changes before.jsonl events.jsonl` |
 | Go | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.4.0 events.jsonl [flags]` | `go run github.com/rudderlabs/ai-sdk-go/cmd/aicheck@v0.4.0 what-changes before.jsonl events.jsonl` |
+| .NET 10 SDK | `dnx RudderStack.AI.Check@0.19.0 check events.jsonl [flags]` | `dnx RudderStack.AI.Check@0.19.0 what-changes before.jsonl events.jsonl` |
 
 Deno and browser-only repos use any available checker above at an exact published version; record it in the report and keep checker dependencies outside the browser repo. Deno recorder tests run under the repo's own `deno test`.
 
-For .NET, no released checker accepts `context.wrapperLibrary.name: ai-sdk-dotnet` (Node.js 0.8.0 / 0.17.0 and Go aicheck included), and .NET ships none. Do not try several checker versions. Inspect captures against section 6's structural checks: counts, joins, identity, content, statuses, switches, MCP and planned fields, including wrapper `ai-sdk-dotnet`, `version: 0.18.0` and `specVersion: 0.4.0`. Report schema as `NOT VERIFIED` for the unsupported wrapper and overall verification as `INCOMPLETE` when structural checks pass; do not strip fields, rename the wrapper or claim schema PASS.
+On .NET 10, `dnx` runs the pinned tool without installing it in the app. Where `dotnet tool exec` is available, the equivalent commands are `dotnet tool exec RudderStack.AI.Check@0.19.0 -- check events.jsonl [flags]` and `dotnet tool exec RudderStack.AI.Check@0.19.0 -- what-changes before.jsonl events.jsonl` ([package/version syntax](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-exec)).
+
+On .NET 8/9, create the local tool manifest in the scratch directory, never in the app repo (reuse it if it already exists), install the exact tool pin, then run both commands from that directory:
+
+```sh
+dotnet new tool-manifest
+dotnet tool install RudderStack.AI.Check --version 0.19.0
+dotnet tool run rudderstack-ai-check -- check events.jsonl [flags]
+dotnet tool run rudderstack-ai-check -- what-changes before.jsonl events.jsonl
+```
+
+The tool validates `context.wrapperLibrary.name: ai-sdk-dotnet`, the app's planned wrapper version and `specVersion: 0.4.0` for v0.4 events. .NET follows the same PASS/FAIL gates and checklist in section 6 as the other languages. If the required SDK/runtime or checker cannot run, report the missing check as INCOMPLETE; never strip fields or rename the wrapper to get a pass.
 
 Run them from the scratch directory (inside a repo, `devEngines` can make `npx` fail with `EBADDEVENGINES`). `--help` lists every flag. The browser-event schema is `spec/ai-client-events-v0.2.schema.json` in the npm package, `rudderstack/ai/check/ai-client-events-v0.2.schema.json` in the Python wheel and `cmd/aicheck/schemas/` in the Go module; `--spec` / `--client-schema` override them only for a newer draft.
 
@@ -155,7 +169,7 @@ npx -y @rudderstack/ai@<VERSION> check events.jsonl \
   --mcp-server docs-server --mcp-intent docs-server:search_docs --mcp-intent docs-server:read_page
 ```
 
-The Python and Go commands (section 1) take the same flags.
+The Python, Go and .NET commands (section 1) take the same flags.
 
 Pass only the flags that apply:
 
@@ -200,9 +214,7 @@ After the first PASS, rebuild the plan's `## What changes` from what was capture
 npx -y @rudderstack/ai@<VERSION> what-changes before.jsonl events.jsonl
 ```
 
-(or the Python / Go `what-changes`, section 1).
-
-.NET compares switch-off/on captures directly; §1 defines the schema limitation and verify SKILL.md Report defines delivery.
+(or the Python / Go / .NET `what-changes`, section 1).
 
 `before.jsonl` is the same traffic with `ai_events_env` off. It prints the events table (`new`, `changed`, `unchanged`, `removed`, with counts; browser copies, legacy events that use an `ai_*` or `mcp_*` name (`(legacy)`), and AI SDK events with a customer name (`(AI SDK)`, declared tool events) on their own rows; a span's raw `otlp` block is left out) and, per changed event, one redacted before/after JSON pair with the differing fields and their before and after values listed. A value change counts (status, model, cost); fields that differ on every run (interaction, conversation and session IDs, `anonymousId`, timestamps such as `createdAt` or `created_at`, durations and latency) count only when added, removed or retyped. Equal occurrences pair first, whatever order the captures hold them in; the rest pair in capture order, and an occurrence with no counterpart (an added or dropped turn) is compared with the other capture's first one. Timestamps are masked in the printed pairs too. IDs, user and account IDs, `on_behalf_of`, emails, `traits` and timestamps are redacted; check the remaining values before sharing. Use setup's What changes contract for the PR-ready summary; include payload pairs only when useful to explain a change. Keep migration deltas only when legacy exists and label taxonomy only when populated.
 
@@ -210,7 +222,7 @@ npx -y @rudderstack/ai@<VERSION> what-changes before.jsonl events.jsonl
 
 | Check | Pass when |
 |---|---|
-| Schema | every AI and MCP event passes its v0.4 definition (`ai-events-v0.4.schema.json`) and, when the plan pins a v0.4 SDK, v0.4 events carry `specVersion: 0.4.0` (tracing spans, `integration: tracing` or `tracing/vercel-ai-sdk`, carry none); events carry a `context.wrapperLibrary.name` of `@rudderstack/ai`, `rudderstack-ai` or `ai-sdk-go`; client events also pass the client schema. .NET: `NOT VERIFIED` (released checkers reject `ai-sdk-dotnet`); inspect wrapper/version fields separately (section 1). |
+| Schema | every AI and MCP event passes its v0.4 definition (`ai-events-v0.4.schema.json`) and, when the plan pins a v0.4 SDK, v0.4 events carry `specVersion: 0.4.0` (tracing spans, `integration: tracing` or `tracing/vercel-ai-sdk`, carry none); events carry a `context.wrapperLibrary.name` of `@rudderstack/ai`, `rudderstack-ai`, `ai-sdk-go` or `ai-sdk-dotnet`; wrapper versions match the plan; client events also pass the client schema. |
 | One final answer per turn | each completed `interaction_id` has exactly one final server `ai_response_received`, plus one `paused` response per pause; a run still waiting has only paused responses; every turn has at most one server `ai_user_prompt_created`; with a client surface, at most one client prompt copy and one client answer copy per server answer, paused or final |
 | Joins | prompt, answer, actions and declared tool events of a turn share `interaction_id`, `conversation_id`, `feature` and `surface`; the browser, driven with the server's returned ID, uses it for its copies and actions (`--expect-joins`) |
 | Identity | browser/server copies share the planned account and group context; Slack Connect feedback retains the answer's `team.id`, not the rater's home team; chat events carry the planned `userId` and, with cookies, `anonymousId` and `context.sessionId`; background events have no `userId` and carry `account_id` / `on_behalf_of` where planned |

@@ -305,11 +305,10 @@ if (answers.Count != 1 || answers[0]["properties"]?["conversation_id"]?.GetValue
 // Assert the plan's usage, status and identity too.
 ```
 
-Run `dotnet build` and `dotnet test` with the repo's configuration. The recorder captures only `Track`; other analytics methods throw `NotSupportedException`, so use the mock data plane when the app also calls them. Run the structural checks in `rudder-ai-events-verify`; report the schema check as not verified (see Known limits).
+Run `dotnet build` and `dotnet test` with the repo's configuration. The recorder captures only `Track`; other analytics methods throw `NotSupportedException`, so use the mock data plane when the app also calls them. Run the .NET checker's `check` on the captures and `what-changes` on the switch-off/on captures through `rudder-ai-events-verify`; its `references/verification.md` §1 documents pinned checker commands and runtime selection. All applicable schema, structural and app checks must pass for PASS.
 
 ## Known limits
 
-- Checker limitation: verify's `references/verification.md` §1; delivery restriction: verify SKILL.md Report.
 - No direct Anthropic, Google Gen AI or Bedrock wrapper; use an `IChatClient` adapter or `RecordCall`.
 - No LangChain, OpenAI Agents, Claude Agent SDK, Vercel AI SDK or framework span integration; no Claude usage-snapshot recipe.
 - No OpenTelemetry exporter; pass trace IDs explicitly. Reflection serialization prevents trimming and Native AOT.

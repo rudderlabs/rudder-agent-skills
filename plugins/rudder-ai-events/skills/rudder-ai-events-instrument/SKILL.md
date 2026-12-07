@@ -1,7 +1,7 @@
 ---
 name: rudder-ai-events-instrument
 description: "Adds RudderStack AI events code from an approved ai-events.md plan: installs @rudderstack/ai, rudderstack-ai, ai-sdk-go or RudderStack.AI (.NET), wraps model clients and MCP servers, opens interactions and tasks, wires feedback and browser events. Use when implementing an approved AI events plan."
-allowed-tools: "Bash(npm *), Bash(npx *), Bash(pnpm *), Bash(yarn *), Bash(bun *), Bash(node *), Bash(deno *), Bash(uv *), Bash(poetry *), Bash(pip *), Bash(python *), Bash(python3 *), Bash(pytest *), Bash(go get *), Bash(go mod tidy), Bash(go list *), Bash(go build *), Bash(go vet *), Bash(go test *), Bash(dotnet add package *), Bash(dotnet add * package *), Bash(dotnet restore *), Bash(dotnet build *), Bash(dotnet test *), Bash(curl -fsS https://api.nuget.org/v3-flatcontainer/*), Bash(git status), Bash(git diff), Bash(git diff *), Bash(cp *), Bash(git switch -c *), Read, Write, Edit, Glob, Grep"
+allowed-tools: "Bash(npm *), Bash(npx *), Bash(pnpm *), Bash(yarn *), Bash(bun *), Bash(node *), Bash(deno *), Bash(uv *), Bash(poetry *), Bash(pip *), Bash(python *), Bash(python3 *), Bash(pytest *), Bash(go get *), Bash(go mod tidy), Bash(go list *), Bash(go build *), Bash(go vet *), Bash(go test *), Bash(dotnet add package *), Bash(dotnet add * package *), Bash(dotnet restore *), Bash(dnx RudderStack.AI.Check*), Bash(dotnet tool exec RudderStack.AI.Check*), Bash(dotnet new tool-manifest), Bash(dotnet tool install RudderStack.AI.Check --version 0.19.0), Bash(dotnet tool run rudderstack-ai-check *), Bash(dotnet build *), Bash(dotnet test *), Bash(curl -fsS https://api.nuget.org/v3-flatcontainer/*), Bash(git status), Bash(git diff), Bash(git diff *), Bash(cp *), Bash(git switch -c *), Read, Write, Edit, Glob, Grep"
 ---
 
 # RudderStack AI Events Instrumentation
@@ -72,7 +72,7 @@ Do one surface at a time; after each, run the app's type check (and its tests wh
 
    Deno: the first instrumented PR proves `AsyncLocalStorage` / `node:` context propagation and captured events under the repo's own `deno test`. Browser-only: browser tests assert generated or raw client events, returned-ID joins and the consumed switch.
 2. The app builds, type-checks and its full test suite passes.
-3. Run `rudder-ai-events-verify` yourself; do not offer it. Propose a commit or PR only after PASS; apply verify SKILL.md Report's .NET INCOMPLETE delivery restriction. Failed structural checks or app tests return here for fixes.
+3. Run `rudder-ai-events-verify` yourself; do not offer it. Propose a commit or PR only after PASS, including .NET's own checker `check` and `what-changes`. Failed checks or app tests return here for fixes.
 4. The final message to the user carries, ready to paste into a PR description: the plan's `## What changes`, updated to what the diff actually does (verify regenerates it from captured payloads); the environment variable names per environment (write key, data plane URL, `ai_events_env`, `legacy_events_env`), never their values; rollback: set `ai_events_env` off to stop the AI events (and `legacy_events_env` back on if it was turned off), then revert the PR(s) to remove the code.
 
 ## Delivery
