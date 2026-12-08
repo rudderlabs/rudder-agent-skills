@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-core` 0.0.15 / `rudder-setup`.** Step 1's `cli_features` probe prints
+  `old-sign-in` for a rudder-cli without browser sign-in, and the skill offers the
+  upgrade before it signs in. Before, 1.4.0 passed as `ok` (CFD-172).
+
 - **`rudder-ai-events` 0.0.11** — fixes browser status contracts, Python streaming
   and Go feedback/capture guidance. Approval preserves unresolved identity questions;
   four-section plans include required test infrastructure and reuse approved pins.
