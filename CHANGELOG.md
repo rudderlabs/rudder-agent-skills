@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-core` 0.0.16 / `rudder-setup`.** Step 8 no longer waits for delivery
+  counts once the payload is confirmed at a readable destination, and the agent does
+  not end its turn to wait for a count it will not be resumed for (CFD-174).
+
 - **`rudder-core` 0.0.15 / `rudder-setup`.** Step 1's `cli_features` probe prints
   `old-sign-in` for a rudder-cli without browser sign-in, and the skill offers the
   upgrade before it signs in. Before, 1.4.0 passed as `ok` (CFD-172).

@@ -109,11 +109,14 @@ Call the MCP tool:
 get_destination_event_metrics(destination_id=<remote destination id>, start_time=<STARTED_AT>)
 ```
 
-Poll every 30 seconds for up to 10 minutes. Wait between polls without blocking the session; some agents
-refuse a long foreground `sleep`, so use a background timer where the agent has one. Done when each agreed
-event has `deliveredCount >= 1` and `failedCount == 0`. Metrics lag delivery, and unevenly by event: on 15 Oct one event showed after 2 minutes
-and another after 4 to 8. When the destination is one the user can read, check the payload (section 5)
-first; it arrives within seconds.
+When the destination is one the user can read, check the payload (section 5) first; it arrives within seconds.
+When every event is there and matches the plan, call the tool once and finish: do not wait for the counts.
+
+Otherwise poll every 30 seconds for up to 10 minutes, until each agreed event has `deliveredCount >= 1` and
+`failedCount == 0`. Metrics lag delivery, and unevenly by event: on 15 Oct one event showed after 2 minutes
+and another after 4 to 8. Some agents refuse a long foreground `sleep`; use a background timer only if the agent
+resumes on its own when it ends. If it can neither wait nor resume, report the counts so far and finish with
+delivery marked unconfirmed.
 
 - `failedCount > 0`: call `get_destinations_errors` for the destination and show the error.
 - Nothing at all after 10 minutes: call `get_source_event_metrics(source_id=..., start_time=<STARTED_AT>)`.
