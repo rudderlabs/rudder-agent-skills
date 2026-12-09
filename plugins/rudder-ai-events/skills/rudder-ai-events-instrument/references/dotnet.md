@@ -10,9 +10,9 @@ Events carry `context.wrapperLibrary.name: ai-sdk-dotnet`. The core package hold
 | Microsoft.Extensions.AI | `Microsoft.Extensions.AI` 10.3.0 or later, before 12.0.0; `RudderStack.AI.Extensions.AI` for `IChatClient` |
 | MCP servers | official `ModelContextProtocol` 2.0.0 or later, before 3.0.0; `RudderStack.AI.ModelContextProtocol`; ASP.NET Core shared framework even for stdio |
 
-`<VERSION>` is the plan's exact `sdks[].version` (0.18.0 for these recipes). Core and every integration in `sdks[].extras` must have the same version: integrations depend on that exact core release. Never resolve a newer version during instrumentation.
+`<VERSION>` is the plan's exact `sdks[].version` (0.19.1 for these recipes). Core and every integration in `sdks[].extras` must have the same version: integrations depend on that exact core release. Never resolve a newer version during instrumentation.
 
-Public API and examples: [.NET docs](https://www.rudderstack.com/docs/ai-features/ai-events-sdk/dotnet/), [core](https://www.nuget.org/packages/RudderStack.AI/0.18.0), [OpenAI](https://www.nuget.org/packages/RudderStack.AI.OpenAI/0.18.0), [IChatClient](https://www.nuget.org/packages/RudderStack.AI.Extensions.AI/0.18.0), [MCP](https://www.nuget.org/packages/RudderStack.AI.ModelContextProtocol/0.18.0).
+Public API and examples: [.NET docs](https://www.rudderstack.com/docs/ai-features/ai-events-sdk/dotnet/), [core](https://www.nuget.org/packages/RudderStack.AI/0.19.1), [OpenAI](https://www.nuget.org/packages/RudderStack.AI.OpenAI/0.19.1), [IChatClient](https://www.nuget.org/packages/RudderStack.AI.Extensions.AI/0.19.1), [MCP](https://www.nuget.org/packages/RudderStack.AI.ModelContextProtocol/0.19.1).
 
 ## 1. Install
 
@@ -30,7 +30,7 @@ dotnet add package ModelContextProtocol.AspNetCore --version <approved exact ver
 
 Core already depends on `RudderAnalytics`; do not add another client. An existing client or provider below its floor needs an approved exact upgrade under dependency decisions. Azure: `Azure.AI.OpenAI` 2.1.0 throws `MissingMethodException` with OpenAI 2.6+; the supported example uses 2.9.0-beta.1, which must be approved before upgrading.
 
-Keep the repo's central package management: `PackageReference` in `.csproj`, `PackageVersion` in `Directory.Packages.props` when enabled. Use singleton NuGet versions (`Version="[0.18.0]"`, not a floating version or minimum range) for core and integrations; the command's bare version may need tightening to singleton syntax. Preserve existing lockfile settings and review `packages.lock.json` / central manifest changes for unrelated churn. Run `dotnet restore --locked-mode` when the repo uses lockfiles, after the approved dependency update.
+Keep the repo's central package management: `PackageReference` in `.csproj`, `PackageVersion` in `Directory.Packages.props` when enabled. Use singleton NuGet versions (`Version="[0.19.1]"`, not a floating version or minimum range) for core and integrations; the command's bare version may need tightening to singleton syntax. Preserve existing lockfile settings and review `packages.lock.json` / central manifest changes for unrelated churn. Run `dotnet restore --locked-mode` when the repo uses lockfiles, after the approved dependency update.
 
 ## 2. Configure once at startup
 

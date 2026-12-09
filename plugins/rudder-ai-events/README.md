@@ -15,7 +15,15 @@ Skills for adding RudderStack AI events to an existing app with the Node.js, Pyt
 /plugin install rudder-ai-events@rudder-agent-skills
 ```
 
-To pick single skills instead, or to use another agent such as Grok Build, use the Skills CLI: `npx skills add rudderlabs/rudder-agent-skills --skill <skill-name>`.
+For another agent such as Grok Build, Cursor or Codex, use the Skills CLI. Replace `<agent>` with the agent's ID, for example `claude-code`, `cursor` or `codex`:
+
+```bash
+npx skills add rudderlabs/rudder-agent-skills \
+  --skill rudder-ai-events-setup \
+  --skill rudder-ai-events-instrument \
+  --skill rudder-ai-events-verify \
+  -a <agent> -g -y
+```
 
 ## Data handling
 
@@ -24,6 +32,6 @@ The plugin ships skills only. It stores no data and sends nothing anywhere itsel
 ## Links
 
 - Repository: https://github.com/rudderlabs/rudder-agent-skills
-- .NET SDK: https://www.rudderstack.com/docs/ai-features/ai-events-sdk/dotnet/ (NuGet `RudderStack.AI` and its OpenAI, Extensions.AI and ModelContextProtocol integrations, 0.18.0)
+- .NET SDK: https://www.rudderstack.com/docs/ai-features/ai-events-sdk/dotnet/ (NuGet `RudderStack.AI` and its OpenAI, Extensions.AI and ModelContextProtocol integrations, 0.19.1)
 - Homepage: https://www.rudderstack.com/
 - License: MIT
