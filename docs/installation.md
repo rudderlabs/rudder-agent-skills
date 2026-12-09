@@ -38,31 +38,6 @@ rudder-cli workspace info
 
 The [Skills CLI](https://github.com/vercel-labs/skills) is the universal package manager for agent skills. It works with 40+ coding agents including Claude Code, Cursor, Cline, OpenCode, Codex, and more.
 
-#### Pre-release Installation
-
-Until this repository is published under `rudderlabs/rudder-agent-skills`, clone and install from local:
-
-```bash
-# Clone the repository
-git clone https://github.com/rudderlabs/rudder-agent-skills.git ~/rudder-agent-skills
-
-# Install skills from local clone
-npx skills add ~/rudder-agent-skills --list              # List available skills
-npx skills add ~/rudder-agent-skills                     # Interactive install
-npx skills add ~/rudder-agent-skills -g --all            # Install all globally
-```
-
-To update:
-
-```bash
-cd ~/rudder-agent-skills && git pull
-npx skills update
-```
-
-#### After Release
-
-Once published to GitHub:
-
 ```bash
 # List available skills
 npx skills add rudderlabs/rudder-agent-skills --list
@@ -108,26 +83,6 @@ npx skills list
 ### Option 2: Claude Code Plugin System
 
 For Claude Code specifically, you can use the native plugin system.
-
-#### Pre-release / Manual Installation
-
-```bash
-# Clone to the marketplaces directory (directory name must be "rudder-agent-skills")
-git clone https://github.com/rudderlabs/rudder-agent-skills.git \
-  ~/.claude/plugins/marketplaces/rudder-agent-skills
-
-# Then in Claude Code, install the plugins:
-/plugin install rudder-core@rudder-agent-skills
-/plugin install rudder-cli@rudder-agent-skills
-```
-
-To update:
-
-```bash
-cd ~/.claude/plugins/marketplaces/rudder-agent-skills && git pull
-```
-
-#### After Release
 
 ```bash
 # Add marketplace and install plugins
@@ -232,10 +187,10 @@ Skills can be installed to any of these agents via the Skills CLI:
 | Agent | `--agent` flag | Project Path | Global Path |
 |-------|----------------|--------------|-------------|
 | Claude Code | `claude-code` | `.claude/skills/` | `~/.claude/skills/` |
-| Cursor | `cursor` | `.agents/skills/` | `~/.cursor/skills/` |
+| Cursor | `cursor` | `.agents/skills/` | `~/.agents/skills/` |
 | Cline | `cline` | `.agents/skills/` | `~/.agents/skills/` |
 | OpenCode | `opencode` | `.agents/skills/` | `~/.config/opencode/skills/` |
-| Codex | `codex` | `.agents/skills/` | `~/.codex/skills/` |
+| Codex | `codex` | `.agents/skills/` | `~/.agents/skills/` |
 | Windsurf | `windsurf` | `.windsurf/skills/` | `~/.codeium/windsurf/skills/` |
 
 See the [Skills CLI documentation](https://github.com/vercel-labs/skills#supported-agents) for the full list of 40+ supported agents.

@@ -48,7 +48,7 @@ Go (`github.com/rudderlabs/ai-sdk-go`, one module per integration; read the vers
 | MCP servers, mcp-go | `github.com/mark3labs/mcp-go` (v0.55.1 or later; tested to v1.2.1) | `ruddermcpgo.WrapServer` (section 5) |
 | Anything else, including the older `github.com/openai/openai-go` v1/v2, LangChainGo, agent frameworks | | `Interaction.RecordCall()` |
 
-.NET (`RudderStack.AI` 0.18.0; read `PackageReference` and central `PackageVersion`, then resolved versions from `packages.lock.json` or existing `obj/project.assets.json`):
+.NET (`RudderStack.AI` 0.19.1; read `PackageReference` and central `PackageVersion`, then resolved versions from `packages.lock.json` or existing `obj/project.assets.json`):
 
 | Library | NuGet package (supported) | Integration |
 |---|---|---|
@@ -68,7 +68,7 @@ Find what would stop the install before any code is written; record each under d
 | .NET dependency floors | `RudderAnalytics` 2.0.3 or later, before 3.0.0, plus the provider ranges above. Core and integrations ship at the same exact version. `NuGet.Config` / `nuget.config` package sources and `packageSourceMapping` must serve every package. Preserve central package management and lockfile settings; plan exact upgrades only. `Azure.AI.OpenAI` 2.1.0 is incompatible with OpenAI 2.6+; the supported example uses 2.9.0-beta.1. |
 | Peer ranges | the chosen SDK version's `peerDependencies` (`npm view @rudderstack/ai@<VERSION> peerDependencies`, from a scratch directory) against the app's resolved versions; a conflict is a blocker. Node.js 0.10.0 declares `@rudderstack/rudder-sdk-node >=3.0.16`: an older core SDK fails `npm install` with `ERESOLVE`, so plan its upgrade. For every planned framework upgrade, also read that exact version's own peers (`npm view <package>@<VERSION> peerDependencies`), then each forced dependency upgrade's peers: schema-library majors, provider SDK and MCP SDK floors can cascade. List every forced bump with its current and exact target version under dependency decisions. |
 
-A library outside its supported range is a blocker for that integration: record it and, in the one batched round, ask whether to upgrade the library or use `recordCall` / `record_call` / .NET `RecordCall` instead. These ranges are from `@rudderstack/ai` 0.10.0, `rudderstack-ai` 0.10.0, `ai-sdk-go` v0.6.0 and `RudderStack.AI` 0.18.0; for a later release, re-read its README compatibility table and trust it over this one.
+A library outside its supported range is a blocker for that integration: record it and, in the one batched round, ask whether to upgrade the library or use `recordCall` / `record_call` / .NET `RecordCall` instead. These ranges are from `@rudderstack/ai` 0.10.0, `rudderstack-ai` 0.10.0, `ai-sdk-go` v0.6.0 and `RudderStack.AI` 0.19.1; for a later release, re-read its README compatibility table and trust it over this one.
 
 For a planned Claude Agent SDK/CLI upgrade, load instrument's [advanced/claude-agent.md](../../rudder-ai-events-instrument/references/advanced/claude-agent.md).
 
