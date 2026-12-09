@@ -29,8 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`rudder-ai-events` 0.0.12.** .NET plans and recipes pin `RudderStack.AI` 0.19.1,
   the latest release; 0.19.x changed only the checker, so the recipes are unchanged.
   The plugin README gives the non-interactive Skills CLI command the RudderStack app
-  uses. `docs/installation.md` drops the pre-release sections and gives the real
-  global paths for Cursor and Codex (`~/.agents/skills/`) (SDK-7546).
+  uses. `rudder-ai-events-instrument` tells the user that the write key and data plane
+  URL are on the source's Setup tab. `docs/installation.md` drops the pre-release sections and gives the real
+  global paths for Grok Build (`cursor`) and Codex (`~/.agents/skills/`) (SDK-7546).
 
 - **`rudder-core` 0.0.16 / `rudder-setup`.** Step 8 no longer waits for delivery
   counts once the payload is confirmed at a readable destination, and the agent does

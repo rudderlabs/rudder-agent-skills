@@ -15,7 +15,7 @@ Skills for adding RudderStack AI events to an existing app with the Node.js, Pyt
 /plugin install rudder-ai-events@rudder-agent-skills
 ```
 
-For another agent such as Grok Build, Cursor or Codex, use the Skills CLI. Replace `<agent>` with the agent's ID, for example `claude-code`, `cursor` or `codex`:
+For another agent such as Grok Build or Codex, use the Skills CLI. Replace `<agent>` with the agent's ID, for example `claude-code`, `cursor` (Grok Build) or `codex`:
 
 ```bash
 npx skills add rudderlabs/rudder-agent-skills \
