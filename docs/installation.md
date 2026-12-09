@@ -187,7 +187,7 @@ Skills can be installed to any of these agents via the Skills CLI:
 | Agent | `--agent` flag | Project Path | Global Path |
 |-------|----------------|--------------|-------------|
 | Claude Code | `claude-code` | `.claude/skills/` | `~/.claude/skills/` |
-| Grok Build | `cursor` | `.agents/skills/` | `~/.agents/skills/` |
+| Cursor | `cursor` | `.agents/skills/` | `~/.agents/skills/` |
 | Cline | `cline` | `.agents/skills/` | `~/.agents/skills/` |
 | OpenCode | `opencode` | `.agents/skills/` | `~/.config/opencode/skills/` |
 | Codex | `codex` | `.agents/skills/` | `~/.agents/skills/` |
