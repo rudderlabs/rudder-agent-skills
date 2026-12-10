@@ -32,6 +32,6 @@ The plugin ships skills only. It stores no data and sends nothing anywhere itsel
 ## Links
 
 - Repository: https://github.com/rudderlabs/rudder-agent-skills
-- .NET SDK: https://www.rudderstack.com/docs/ai-features/ai-events-sdk/dotnet/ (NuGet `RudderStack.AI` and its OpenAI, Extensions.AI and ModelContextProtocol integrations, 0.19.1)
+- .NET SDK: https://www.rudderstack.com/docs/ai-features/ai-events-sdk/dotnet/ (NuGet `RudderStack.AI` and its OpenAI, Extensions.AI and ModelContextProtocol integrations)
 - Homepage: https://www.rudderstack.com/
 - License: MIT
