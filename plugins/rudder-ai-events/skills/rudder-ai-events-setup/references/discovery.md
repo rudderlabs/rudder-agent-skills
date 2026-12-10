@@ -48,7 +48,7 @@ Go (`github.com/rudderlabs/ai-sdk-go`, one module per integration; read the vers
 | MCP servers, mcp-go | `github.com/mark3labs/mcp-go` (v0.55.1 or later; tested to v1.2.1) | `ruddermcpgo.WrapServer` (section 5) |
 | Anything else, including the older `github.com/openai/openai-go` v1/v2, LangChainGo, agent frameworks | | `Interaction.RecordCall()` |
 
-.NET (`RudderStack.AI` 0.19.1; read `PackageReference` and central `PackageVersion`, then resolved versions from `packages.lock.json` or existing `obj/project.assets.json`):
+.NET (`RudderStack.AI` 0.19.2 or later; read `PackageReference` and central `PackageVersion`, then resolved versions from `packages.lock.json` or existing `obj/project.assets.json`):
 
 | Library | NuGet package (supported) | Integration |
 |---|---|---|
