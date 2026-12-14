@@ -8,7 +8,7 @@ allowed-tools: "Bash(rudder-cli *, jq *, grep *, curl *, kill *, sleep *, seq *,
 
 `rudder-cli sources listen` is a local server that accepts events the way RudderStack ingestion does. It prints each accepted event on stdout as one JSON line, exactly as the SDK sent it, and keeps nothing in memory. Point the app at it, use the app, then check the lines with `grep`, `jq` and `wc`. It needs no access token and no workspace.
 
-> **Experimental.** This skill requires a Rudder CLI version that includes the `sources` commands. `sources` is behind an experimental flag. The commands, flags and output can change in a later release. Check `rudder-cli sources --help` on the installed binary when this skill and the binary disagree.
+> Requires Rudder CLI 2.1.0 or later (`rudder-cli --version`). In an earlier version, `sources` is missing or experimental and fails with `experimental_disabled`: ask the user to upgrade. Check `rudder-cli sources --help` on the installed binary when this skill and the binary disagree.
 
 ## When to Use This Skill
 
@@ -33,16 +33,6 @@ A request to any other path prints nothing on either stream. A path the listener
 
 `--store` (`-s`) also keeps every request in memory for `rudder-cli sources events`, the request records and a review page. Most checks do not need it. See "When You Need More Than the Lines".
 
-## Turn the Command On
-
-`sources` is hidden from the root `--help`. In each shell that runs a `sources` command:
-
-```bash
-export RUDDERSTACK_CLI_EXPERIMENTAL=true RUDDERSTACK_X_SOURCES_LISTEN=true
-```
-
-`rudder-cli experimental enable sourcesListen` saves the flag in `~/.rudder/config.json`. The CLI reads saved flags only while `RUDDERSTACK_CLI_EXPERIMENTAL=true` is exported, or while `"experimental": true` is in that file. Without the gate, a `sources` command exits 1 with `experimental_disabled`, and the message names both variables.
-
 ## The Loop
 
 `sources listen` is a foreground server. It runs until it gets a signal. Put it in the background with `&`, send stdout and stderr to files, and `kill` it at the end.
@@ -60,6 +50,8 @@ The ready line is one JSON object with `ready`, `apiVersion`, `serverId`, `url`,
 - Pass `--port N` when the app already targets a fixed data plane URL.
 - `--port 0` (the default) takes a free port. Several listeners can then run at the same time. They share nothing.
 - A port that is in use fails at once with `port_in_use` in `$d/log`.
+- `--out FILE` writes the events to a new file instead of stdout, each line with a `_dev` object (`serverId`, `seq`, `receivedAt`). It refuses a file that exists, so two listeners never share one.
+- When the listener cannot write an event (disk full, reader gone), it stops with `output_failed`.
 - If the app reads its URL at build or start time (Vite, Next.js, mobile), start the listener first. Then restart or rebuild the app.
 
 Then:

@@ -11,7 +11,6 @@ An agent shell call waits for the command to exit. A foreground `sources listen`
 ## The Recipe (Any POSIX Shell)
 
 ```bash
-export RUDDERSTACK_CLI_EXPERIMENTAL=true RUDDERSTACK_X_SOURCES_LISTEN=true
 d=$(mktemp -d)
 rudder-cli sources listen --port 0 >"$d/events" 2>"$d/log" &
 pid=$!; trap 'kill "$pid" 2>/dev/null' EXIT

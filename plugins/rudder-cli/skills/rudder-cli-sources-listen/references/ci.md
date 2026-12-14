@@ -9,8 +9,6 @@ jobs:
   tracking:
     runs-on: ubuntu-latest
     env:
-      RUDDERSTACK_CLI_EXPERIMENTAL: "true"
-      RUDDERSTACK_X_SOURCES_LISTEN: "true"
       RUDDERSTACK_CLI_TELEMETRY_DISABLED: "true"
       RUDDERSTACK_DATA_PLANE_URL: http://127.0.0.1:4321
       RUDDERSTACK_CONFIG_URL: http://127.0.0.1:4321
@@ -77,7 +75,6 @@ A `run:` step can start the CLI image with arguments. Without `--store` the even
 
 ```bash
 docker run -d --name sources-listen -p 127.0.0.1:4321:4321 \
-  -e RUDDERSTACK_CLI_EXPERIMENTAL=true -e RUDDERSTACK_X_SOURCES_LISTEN=true \
   rudderlabs/rudder-cli:<version> sources listen --bind 0.0.0.0 --port 4321
 until docker logs sources-listen 2>&1 | grep -q '^{"ready":true'; do
   [ "$(docker inspect -f '{{.State.Running}}' sources-listen)" = true ] || { docker logs sources-listen; exit 1; }
@@ -87,7 +84,7 @@ done
 docker logs sources-listen 2>/dev/null > events.ndjson   # stdout only
 ```
 
-Pin `<version>` to a release that has `sources listen`. Publish the port on loopback only: a bare `-p 4321:4321` opens it on every host interface. With `--store`, a peer container that reaches the query API by name needs `--allow-host NAME`. GitHub Actions `services:` cannot pass arguments to the image, so a service container does not work yet.
+Pin `<version>` to `2.1.0` or later. Publish the port on loopback only: a bare `-p 4321:4321` opens it on every host interface. With `--store`, a peer container that reaches the query API by name needs `--allow-host NAME`. GitHub Actions `services:` cannot pass arguments to the image, so a service container does not work yet.
 
 ## The HTTP API (`--store` Only)
 

@@ -51,6 +51,7 @@ The review page at the ready line's `ui` shows a diagnosis when events are missi
 |---|---|
 | `nothing_received` | the listener never received a request: wiring |
 | `nothing_new` | the listener has requests, but none after your cursor: timing |
+| `events_evicted` | the store dropped requests of this window, so counts and events are incomplete |
 | `filtered_empty` | requests arrived, but your filters match none |
 | `preflight_only` | the browser sent CORS preflights only |
 | `sdk_config_rejected` | a `/sourceConfig` request failed |
@@ -67,7 +68,10 @@ The review page at the ready line's `ui` shows a diagnosis when events are missi
 
 | Code | Meaning | Fix |
 |---|---|---|
-| `experimental_disabled` | the gate is off | `export RUDDERSTACK_CLI_EXPERIMENTAL=true RUDDERSTACK_X_SOURCES_LISTEN=true` |
+| `experimental_disabled` | the CLI is older than 2.1.0 | upgrade rudder-cli |
+| `events_evicted` | `sources events` asked for requests the store already dropped | read from a cursor taken before the action (`--since`), or accept the loss with `--allow-partial` |
+| `out_exists` | the `--out` file exists | give a new file |
+| `output_failed` | the listener could not write an accepted event | free the disk or keep the pipe's reader open, then start again |
 | `port_in_use` | from `sources listen --port` | `rudder-cli sources listen --port 0` |
 | `listen_failed` | `sources listen` could not bind the address, or stopped serving | the message names the cause. `rudder-cli sources listen --help` |
 | `store_disabled` | `sources events` or `/_dev/` on a listener started without `--store` (404) | restart with `--store`, or read the stdout file |

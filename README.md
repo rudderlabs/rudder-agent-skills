@@ -112,7 +112,7 @@ in other agents, an HTTP MCP server with that URL.
 | `rudder-cli-workflow` | Iterating on RudderStack resources with validate → dry-run → apply |
 | `rudder-import-and-evolve` | Importing existing RudderStack resources to CLI management |
 | `rudder-typer-workflow` | Generating type-safe SDKs (Swift/Kotlin) from tracking plans |
-| `rudder-cli-sources-listen` | Capturing the events a running app sends and checking them locally (experimental) |
+| `rudder-cli-sources-listen` | Capturing the events a running app sends and checking them locally |
 | `rudder-transformations` | Creating, editing, or managing transformations and libraries |
 | `rudder-cli-setup` | Installing and authenticating rudder-cli |
 

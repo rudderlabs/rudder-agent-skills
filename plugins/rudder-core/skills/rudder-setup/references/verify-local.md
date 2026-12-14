@@ -60,7 +60,7 @@ until grep -qs '^{"ready":true' "$d/log"; do kill -0 "$pid" 2>/dev/null || { tai
 echo "D=$d PID=$pid URL=$(grep -m1 '^{"ready":true' "$d/log" | jq -r .url)"
 ```
 
-- `sources` is experimental. The export turns it on for this call, which is the only one that needs it.
+- Before rudder-cli 2.1.0, `sources` is experimental. The export turns it on for this call, which is the only one that needs it. Later versions ignore it.
 - `--port 0` takes a free port. `--store` keeps every request in memory, so the check can say why nothing arrived.
 - `<D>/events` gets the accepted events and `<D>/log` the ready line and the refused requests.
 
