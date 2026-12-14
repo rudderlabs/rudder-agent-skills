@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Added a "verify locally with `rudder-cli sources listen`" step before the
   dev workspace step, a runtime debugging section, and checklist items.
   `rudder-core` 0.0.16 to 0.0.17.
+- **`rudder-core` / `rudder-setup`.** Says that `rudder-cli sources` needs the two
+  experimental variables only before rudder-cli 2.1.0. The recipes still export them.
 - **`rudder-cli` / `rudder-typer-workflow`**. After the build, fire the event
   and confirm the payload locally.
 - **`rudder-mcp` / `rudder-mcp-workflow`**. Optional step 0 in the
@@ -216,13 +218,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`rudder-cli` / `rudder-cli-sources-listen`** (new, experimental). Runs
+- **`rudder-cli` / `rudder-cli-sources-listen`** (new). Runs
   `rudder-cli sources listen`, a local server that accepts events the way
   RudderStack ingestion does and prints each accepted event on stdout as one
   JSON line. The skill covers the background loop, pointing web, server and
   mobile SDKs at the listener, checks with `grep` and `jq`, CI recipes,
-  `--store` for request records, and diagnosis. Requires a Rudder CLI version
-  that includes the `sources` commands. `rudder-cli` 0.0.6 to 0.0.7.
+  `--store` for request records, and diagnosis. Requires Rudder CLI 2.1.0
+  or later. `rudder-cli` 0.0.6 to 0.0.7.
 
 - **`rudder-cli` / `rudder-cli-workflow`, `rudder-transformations`.** A
   "Variables and secrets" section on `--var-file` for `validate` and `apply`:
