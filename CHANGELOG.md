@@ -37,6 +37,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instrumentation verification workflow, to capture locally before applying the
   tracking plan. `rudder-mcp` 0.0.5 to 0.0.6.
 
+- **`rudder-ai-events` 0.0.13.** The skills no longer name an SDK or checker release.
+  .NET plans resolve the latest `RudderStack.AI` from NuGet like the other SDKs, with
+  0.19.2 as the floor (earlier releases lack the `System.Text.Json` security floor).
+  Verification resolves the latest Go `cmd/aicheck` and .NET `RudderStack.AI.Check`
+  and runs that exact version (SDK-7546).
+
+- **`rudder-ai-events` 0.0.12.** .NET plans and recipes pin `RudderStack.AI` 0.19.1,
+  the latest release; 0.19.x changed only the checker, so the recipes are unchanged.
+  The plugin README gives the non-interactive Skills CLI command the RudderStack app
+  uses. `docs/installation.md` drops the pre-release sections and gives the real
+  global paths for Cursor and Codex (`~/.agents/skills/`). The plugin names Cursor again
+  instead of Grok Build, until Cursor's deep links and config IDs change (SDK-7546).
+
 - **`rudder-core` 0.0.16 / `rudder-setup`.** Step 8 no longer waits for delivery
   counts once the payload is confirmed at a readable destination, and the agent does
   not end its turn to wait for a count it will not be resumed for (CFD-174).
