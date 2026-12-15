@@ -14,7 +14,7 @@ A tracking plan is a schema that:
 - Defines **which events** are allowed from a source
 - Specifies **required vs optional properties** for each event
 - Enables **validation** at event ingestion time
-- Provides **governance** over what data enters your warehouse
+- Provides **governance** over what data enters your warehouse, through the source that uses the plan
 
 ```
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
@@ -28,58 +28,85 @@ A tracking plan is a schema that:
 
 ## YAML Schema
 
+A tracking plan is a list of rules. Each rule names one event and lists the properties that event carries, with `required` set per property. The plan is the only place where a property becomes required. The event and property definitions live in the data catalog (see `rudder-data-catalog`).
+
 ### Basic Tracking Plan
 
 ```yaml
-version: "rudder/v1"
-kind: "tracking-plan"
+version: rudder/v1
+kind: tracking-plan
 metadata:
-  name: "tracking-plans"
+  name: web-app
 spec:
-  name: "Web App Tracking Plan"
-  description: "Events for the main e-commerce web application"
-  events:
-    - event: "urn:rudder:event/product-viewed"
-    - event: "urn:rudder:event/product-added-to-cart"
-    - event: "urn:rudder:event/order-completed"
+  id: web_app
+  display_name: Web App Tracking Plan
+  description: Events for the main e-commerce web application
+  rules:
+    - id: web_product_viewed
+      type: event_rule
+      event: "#event:product_viewed"
+      properties:
+        - property: "#property:product"
+          required: true
+        - property: "#property:session_id"
+    - id: web_product_added_to_cart
+      type: event_rule
+      event: "#event:product_added_to_cart"
+      properties:
+        - property: "#property:product"
+          required: true
+        - property: "#property:quantity"
+          required: true
 ```
 
-### Tracking Plan with Rule Overrides
+`id` and `display_name` are required, and each rule needs an `id`, `type: event_rule` and an `event` reference. The plan `id` must be unique in the project, and so must the `display_name`.
 
-Override event-level rules at the tracking plan level:
+### Rule options
 
 ```yaml
-version: "rudder/v1"
-kind: "tracking-plan"
+version: rudder/v1
+kind: tracking-plan
 metadata:
-  name: "tracking-plans"
+  name: profile-plan
 spec:
-  name: "Mobile App Tracking Plan"
-  description: "Events for iOS and Android apps"
-  events:
-    - event: "urn:rudder:event/product-viewed"
-      rules:
-        # Make session_id required for mobile (optional in event definition)
-        - property: "urn:rudder:property/session_id"
+  id: profile_plan
+  display_name: Profile Plan
+  rules:
+    - id: identify_rule
+      type: event_rule
+      event: "#event:identify_user"
+      identity_section: traits      # properties, traits or context.traits
+      additional_properties: false  # reject properties that are not planned
+      properties:
+        - property: "#property:email"
           required: true
-        # Make device_id required for mobile attribution
-        - property: "urn:rudder:property/device_id"
-          required: true
-    - event: "urn:rudder:event/product-added-to-cart"
-    - event: "urn:rudder:event/order-completed"
+        - property: "#property:plan"
+        - property: "#property:address"
+          additional_properties: false
+          properties:               # nested rules for an object property
+            - property: "#property:city"
+              required: true
+            - property: "#property:zipcode"
 ```
+
+| Option | Where | Description |
+|--------|-------|-------------|
+| `required` | property | The property must be present. Default `false` |
+| `identity_section` | rule | Where the properties sit in the payload: `properties`, `traits` or `context.traits` |
+| `additional_properties` | rule, property | Whether properties outside the plan are allowed |
+| `properties` | property | Nested rules for an object property |
+| `variants` | rule | Properties that depend on a discriminator value, see below |
 
 ## Rule Precedence
 
-When the same property appears at multiple levels:
+There is one place for each setting:
 
 ```
-1. Tracking Plan event rules  (highest priority)
-2. Event-level rules          (default)
-3. Property definitions       (validation config only)
+1. Tracking plan rule   required or optional, per property, per plan
+2. Property definition  type and config (enum, min_length, format ...)
 ```
 
-**Example:** If `session_id` is optional in the event definition but required in the tracking plan, it's **required** for that tracking plan.
+A property that is optional in one plan can be required in another, because `required` lives on the rule. Events carry no property rules, so nothing overrides anything.
 
 ## Real-World Example
 
@@ -88,27 +115,82 @@ See `references/ecommerce-example.md` for a complete e-commerce example showing:
 - Web App tracking plan (full funnel with page attribution)
 - Mobile App tracking plan (device_id attribution)
 - Kiosk tracking plan (limited event set)
-- Environment-specific plans (production vs development)
+- Environment-specific governance (production vs development sources)
 - Gradual rollout patterns
+
+## Variants and the discriminator
+
+A variant adds properties to a rule based on the value of one property, the discriminator.
+
+```yaml
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: signup-plan
+spec:
+  id: signup_plan
+  display_name: Signup Plan
+  rules:
+    - id: signed_up_rule
+      type: event_rule
+      event: "#event:signed_up"
+      properties:
+        - property: "#property:tier"
+          required: true            # the discriminator must be required
+      variants:
+        - type: discriminator
+          discriminator: "#property:tier"
+          cases:
+            - display_name: Paid
+              match: [pro, enterprise]
+              properties:
+                - property: "#property:seats"
+                  required: true
+          default:                  # a mapping with a properties list, not a bare list
+            properties:
+              - property: "#property:trial_days"
+```
+
+What `validate` checks in 2.1.0:
+
+- The discriminator is one of the rule's own `properties`, with type `string`, `integer` or `boolean`.
+- Mark the discriminator `required: true`. Without it `validate` still passes but warns: `discriminator property is not marked required: true, so no case or default applies when it is missing (typer-generated types still require it)`. In 2.0.0 this was an error.
+- A `match` value outside the discriminator's `enum` or other constraints warns, because no valid event can reach that case.
+- Base conflict error: a case or default cannot list a different property that has the same `name` as a base property of the rule. Example: `property '#property:tier_alt' has the same name 'tier' as base property '#property:tier', rename or remove one of them`. Listing the base property itself again, to make it required in one case, is valid.
+- With several variants on one rule (allowed since 2.0.0), each needs its own discriminator (`discriminator '#property:tier' is already used by variant 0, each variant needs its own discriminator`), two variants cannot list different properties with the same name, and a variant cannot list another variant's discriminator.
 
 ## Governance Settings
 
-When events violate the tracking plan:
+Violation handling is not a field of the tracking plan. It is set on the event stream source that uses the plan, under `governance.validations`. The `tracking_plan` field links the source to the plan, and `config` sets the behavior per event type (`track`, `identify`, `group`, `page`, `screen`):
 
 ```yaml
+version: rudder/v1
+kind: event-stream-source
+metadata:
+  name: web-source
 spec:
-  name: "Strict Tracking Plan"
+  id: web_source
+  name: Web App
+  type: javascript
   governance:
-    # Options: block, forward, log
-    unplannedEvents: block      # Reject events not in plan
-    violatingEvents: forward    # Forward violations with flag
+    validations:
+      tracking_plan: "#tracking-plan:web_app"
+      config:
+        track:
+          drop_unplanned_events: true       # reject events that have no rule in the plan (track only)
+          drop_unplanned_properties: false  # strip properties that are not in the rule
+          drop_other_violations: false      # reject events that break any other rule
+          propagate_violations: true        # attach the violations to the forwarded event
 ```
 
-| Setting | Behavior |
-|---------|----------|
-| `block` | Reject event entirely |
-| `forward` | Forward event with violation metadata |
-| `log` | Allow event, log violation for review |
+| Setting | Behavior when `true` |
+|---------|----------------------|
+| `drop_unplanned_events` | Drop track events that no rule plans. Only valid under `track` |
+| `drop_unplanned_properties` | Drop properties that the rule does not list |
+| `drop_other_violations` | Drop events that violate any other rule (type, enum, required) |
+| `propagate_violations` | Send the validation errors along with the forwarded event |
+
+A key left out of `config` is not sent to the API. There is no `log` or `forward` mode. To observe violations without dropping events, set the three `drop_*` settings to `false` and `propagate_violations` to `true`.
 
 ## Directory Structure
 
@@ -120,7 +202,7 @@ tracking-plans/
 └── internal-tools.yaml
 ```
 
-Each tracking plan in its own file for clear git history and code review.
+Each tracking plan in its own file for clear git history and code review. `validate` loads every YAML file under the location, so the layout is a convention.
 
 ## Workflow: Creating a New Tracking Plan
 
@@ -143,7 +225,7 @@ Web App needs:
 ✗ App Opened (mobile only)
 ```
 
-### Step 3: Determine Rule Overrides
+### Step 3: Choose the Required Properties
 
 For each event, what properties should be:
 - **Required** for this source specifically?
@@ -152,62 +234,93 @@ For each event, what properties should be:
 ### Step 4: Create the YAML
 
 ```yaml
-version: "rudder/v1"
-kind: "tracking-plan"
+version: rudder/v1
+kind: tracking-plan
 metadata:
-  name: "tracking-plans"
+  name: checkout-plan
 spec:
-  name: "Your Tracking Plan Name"
-  description: "Clear description of what source uses this"
-  events:
-    - event: "urn:rudder:event/event-name"
-      rules:
-        - property: "urn:rudder:property/property-name"
+  id: checkout_plan
+  display_name: Checkout Tracking Plan
+  description: Clear description of what source uses this
+  rules:
+    - id: checkout_order_completed
+      type: event_rule
+      event: "#event:order_completed"   # an event from the data catalog
+      properties:
+        - property: "#property:order_id"  # a property from the data catalog
           required: true
 ```
 
 ### Step 5: Validate and Apply
 
 ```bash
-# Validate
+# Validate the whole project (offline, no login needed)
 rudder-cli validate -l ./
 
-# Preview
+# Preview (needs a login)
 rudder-cli apply --dry-run -l ./
 
-# Apply
-rudder-cli apply -l ./
+# Apply, after the user approves the dry run
+rudder-cli apply -l ./ --confirm=false
 ```
+
+Without `--confirm=false`, `apply` in a non-interactive shell prints the plan, applies nothing and exits 0.
+
+Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 API rejected the request or was unreachable.
 
 ### Step 6: Connect to Source
 
-After applying, connect the tracking plan to your source:
-- Via RudderStack UI: Sources → Select Source → Tracking Plan
-- Via API: Update source configuration
+Link the plan to the source in the source spec, as shown under Governance Settings (`governance.validations.tracking_plan`). Apply creates the source and the link together. A source that is not managed by `rudder-cli` can also be linked in the RudderStack UI: Sources, the source, Tracking Plan.
 
 ## Common Patterns
 
-### Pattern: Environment-Specific Plans
+### Pattern: Environment-Specific Governance
+
+One plan, two sources. The production source drops violations. The development source only reports them:
 
 ```yaml
-# tracking-plans/web-app-production.yaml
+# sources/web-source-production.yaml
+version: rudder/v1
+kind: event-stream-source
+metadata:
+  name: web-source-production
 spec:
-  name: "Web App - Production"
+  id: web_source_production
+  name: Web App Production
+  type: javascript
   governance:
-    unplannedEvents: block      # Strict in production
-    violatingEvents: block
-
-# tracking-plans/web-app-development.yaml
+    validations:
+      tracking_plan: "#tracking-plan:web_app"
+      config:
+        track:
+          drop_unplanned_events: true
+          drop_unplanned_properties: false
+          drop_other_violations: true
+          propagate_violations: true
+---
+# sources/web-source-development.yaml
+version: rudder/v1
+kind: event-stream-source
+metadata:
+  name: web-source-development
 spec:
-  name: "Web App - Development"
+  id: web_source_development
+  name: Web App Development
+  type: javascript
   governance:
-    unplannedEvents: log        # Lenient in development
-    violatingEvents: forward
+    validations:
+      tracking_plan: "#tracking-plan:web_app"
+      config:
+        track:
+          drop_unplanned_events: false
+          drop_unplanned_properties: false
+          drop_other_violations: false
+          propagate_violations: true
 ```
 
-### Pattern: Shared Base + Overrides
+### Pattern: Shared Base + Plans per source
 
-Create a comprehensive event catalog, then each tracking plan includes only what it needs:
+Create a comprehensive event catalog, then each tracking plan includes only the events it needs:
 
 ```
 Data Catalog: 50 events defined
@@ -218,53 +331,63 @@ Data Catalog: 50 events defined
 
 ### Pattern: Gradual Rollout
 
-Start permissive, tighten over time:
+Start permissive, tighten over time. Change the `track` block of the source:
 
 ```yaml
-# Phase 1: Log only
-governance:
-  unplannedEvents: log
-  violatingEvents: log
+# Phase 1: report only
+track:
+  drop_unplanned_events: false
+  drop_unplanned_properties: false
+  drop_other_violations: false
+  propagate_violations: true
 
-# Phase 2: Forward violations
-governance:
-  unplannedEvents: forward
-  violatingEvents: forward
+# Phase 2: drop unplanned events
+track:
+  drop_unplanned_events: true
+  drop_unplanned_properties: false
+  drop_other_violations: false
+  propagate_violations: true
 
-# Phase 3: Block violations
-governance:
-  unplannedEvents: block
-  violatingEvents: block
+# Phase 3: drop every violation
+track:
+  drop_unplanned_events: true
+  drop_unplanned_properties: true
+  drop_other_violations: true
+  propagate_violations: true
 ```
 
 ## Validation Commands
 
 ```bash
-# Validate tracking plan references exist
+# Validate the whole project. A subfolder cannot resolve references to files outside it.
 rudder-cli validate -l ./
 
-# Preview what will change
+# Preview what will change (needs a login)
 rudder-cli apply --dry-run -l ./
 
-# Apply to workspace
-rudder-cli apply -l ./
+# Apply to workspace, after the user approves the dry run
+rudder-cli apply -l ./ --confirm=false
 ```
 
 ## Common Mistakes
 
 | Mistake | Problem | Fix |
 |---------|---------|-----|
-| Event URN not found | Referenced event doesn't exist | Create event in data catalog first |
-| Property not in event | Adding property not defined on event | Add property to event rules first |
-| Duplicate tracking plan name | Conflict in workspace | Use unique, descriptive names |
-| Too strict too fast | Breaking production SDKs | Use `log` mode first, analyze, then tighten |
+| `spec.name`, `spec.events` on the plan | `'display_name' is required`, `unknown field "events"` | Use `id`, `display_name` and `rules` |
+| `urn:rudder:...` references | `'event' is not valid: must be of pattern #event:<id>` | Use `#event:<id>` and `#property:<id>` |
+| Event does not exist | `looking up event: <id> failed` | Create the event in the data catalog first |
+| `governance:` on the plan | `unknown field "governance"` | Set `governance.validations` on the event stream source |
+| Property rules on the event | Events have no rules | Put them on the tracking plan rule |
+| Duplicate plan id | `duplicate URN 'tracking-plan:<id>'` | Give each plan a unique `id` |
+| Duplicate display name | `duplicate display_name '<name>' within kind 'tracking-plan'` | Give each plan a unique `display_name` |
+| Too strict too fast | Breaking production SDKs | Start with report-only settings, analyze, then tighten |
 
 ## Linking to Sources
 
 After creating and applying a tracking plan:
 
-1. **Get tracking plan ID** from workspace
-2. **Update source** to use the tracking plan
-3. **Test** by sending events and checking validation
+1. **Link the source** with `governance.validations.tracking_plan: "#tracking-plan:<id>"` in the source spec.
+2. **Apply** the project.
+3. **Test** by sending events and checking validation.
 
 Events from the source will now be validated against your tracking plan schema.
