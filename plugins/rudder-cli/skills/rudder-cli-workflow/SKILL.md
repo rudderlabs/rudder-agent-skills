@@ -152,6 +152,8 @@ rudder-cli workspace accounts list --category source --json
 rudder-cli workspace accounts list --type snowflake --json
 ```
 
+To write a `kind: account` spec, adopt an account made in the dashboard, set up an OAuth account, or configure a Google Pub/Sub destination (`auth_method`, workload identity), read `references/accounts-and-destinations.md`.
+
 **This is the authoritative way to discover account IDs** — including accounts created through the Data Graph UI or a warehouse connection, which are *not* discoverable via `rudder-mcp` (the MCP only surfaces accounts reachable through a rETL source or destination). When working without a rETL source yet (e.g. building a workspace from scratch), `rudder-cli workspace accounts list` is the fallback the agent must use.
 
 **`-c <path>` selects the config (workspace).** A browser-login token is stored in the keychain per API host, so signing in under `prod.config.json` also points `dev.config.json` at that token. Per-environment configs for one host need a token each, saved with `rudder-cli auth login --with-token -c <path>` (rudder-cli 2.0.0 or later). `--with-token` on a config that holds a browser login also deletes that host's keychain token, which breaks every other config that relies on it. Pass `-c` explicitly if you maintain per-environment configs (e.g. `~/.rudder/dev.config.json`, `~/.rudder/prod.config.json`); without it, rudder-cli uses the default config that `rudder-cli auth login` last wrote. A set `RUDDERSTACK_ACCESS_TOKEN` overrides the token in any config file, so `-c` does not change the workspace while the variable is set. Verify the target with `rudder-cli workspace info --json -c <path>` before `apply`.
