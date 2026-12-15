@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`rudder-cli` 0.0.9 / `rudder-reverse-etl`.** New skill for reverse ETL with
+  rudder-cli 2.1.0. It covers the `retl-source-sql-model`, `retl-source-table` and
+  `retl-connections` specs with every field, the mapping flows, sync behaviours and
+  cron rules, `retl-sources validate` (offline), `retl-sources preview` run with
+  `--json` or `--interactive=false` in an agent shell, `import retl-sources` and
+  `import workspace` for adoption, the changes `apply` refuses, and the validate
+  messages with their fixes. Every example passed `rudder-cli validate` (DEX-1276).
+
 - **`rudder-core` 0.0.11 / `rudder-tracking-review`.** New skill for a coding
   agent that reviews, or self-reviews, a code change to analytics calls. It says what
   to look for, and how to check the change against the tracking plan, the events the
