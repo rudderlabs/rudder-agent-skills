@@ -2,120 +2,355 @@
 
 Patterns for safely evolving your tracking schema without breaking production SDKs.
 
+Every `apply` below needs the confirmation step. `rudder-cli apply` asks for confirmation by default, and a non-interactive run prints the plan, applies nothing and exits 0. Run `rudder-cli apply --dry-run -l ./`, show it to the user, and run `rudder-cli apply -l ./ --confirm=false` only after an explicit yes. Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 API rejected the request or was unreachable.
+
+## Base project
+
+The patterns change this project. Files are `rudder/v1` specs. A property or event has no `rules`. The tracking plan lists which properties each event carries and which are required.
+
+```yaml
+# data-catalog/properties/order-properties.yaml
+version: rudder/v1
+kind: properties
+metadata:
+  name: order-properties
+spec:
+  properties:
+    - id: order_id
+      name: order_id
+      type: string
+    - id: order_total
+      name: order_total
+      type: number
+    - id: session_id
+      name: session_id
+      type: string
+    - id: shipping_street
+      name: shipping_street
+      type: string
+    - id: shipping_city
+      name: shipping_city
+      type: string
+```
+
+```yaml
+# data-catalog/events/events.yaml
+version: rudder/v1
+kind: events
+metadata:
+  name: events
+spec:
+  events:
+    - id: product_view
+      name: Product View
+      event_type: track
+    - id: order_completed
+      name: Order Completed
+      event_type: track
+    - id: legacy_signup
+      name: Legacy Signup
+      event_type: track
+    - id: signed_up
+      name: Signed Up
+      event_type: track
+```
+
+```yaml
+# tracking-plans/web-app.yaml
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: web-app
+spec:
+  id: web_app
+  display_name: Web App Tracking Plan
+  rules:
+    - id: product_view_rule
+      type: event_rule
+      event: "#event:product_view"
+      properties:
+        - property: "#property:order_id"
+    - id: order_completed_rule
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        - property: "#property:shipping_street"
+        - property: "#property:shipping_city"
+    - id: legacy_signup_rule
+      type: event_rule
+      event: "#event:legacy_signup"
+      properties:
+        - property: "#property:session_id"
+    - id: signed_up_rule
+      type: event_rule
+      event: "#event:signed_up"
+      properties:
+        - property: "#property:session_id"
+```
+
 ## Pattern 1: Adding a New Property
 
 **Scenario:** Add `discount_code` to Order Completed event.
 
 ```yaml
-# properties/order-properties.yaml
-version: "rudder/v1"
-kind: "property"
+# data-catalog/properties/order-properties.yaml
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: order-properties
 spec:
-  name: "discount_code"
-  type: "string"
-  description: "Applied discount code"
-  config:
-    maxLength: 50
+  properties:
+    - id: order_id
+      name: order_id
+      type: string
+    - id: order_total
+      name: order_total
+      type: number
+    - id: session_id
+      name: session_id
+      type: string
+    - id: shipping_street
+      name: shipping_street
+      type: string
+    - id: shipping_city
+      name: shipping_city
+      type: string
+    - id: discount_code            # new
+      name: discount_code
+      type: string
+      description: Applied discount code
+      config:
+        max_length: 50
 ```
 
 ```yaml
-# events/order-completed.yaml
+# tracking-plans/web-app.yaml: add the property to the Order Completed rule
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: web-app
 spec:
-  name: "Order Completed"
+  id: web_app
+  display_name: Web App Tracking Plan
   rules:
-    # ... existing rules
-    - property: "urn:rudder:property/discount_code"
-      required: false  # Start optional!
+    - id: product_view_rule
+      type: event_rule
+      event: "#event:product_view"
+      properties:
+        - property: "#property:order_id"
+    - id: order_completed_rule
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        - property: "#property:shipping_street"
+        - property: "#property:shipping_city"
+        - property: "#property:discount_code"   # new. Start optional!
+          required: false
+    - id: legacy_signup_rule
+      type: event_rule
+      event: "#event:legacy_signup"
+      properties:
+        - property: "#property:session_id"
+    - id: signed_up_rule
+      type: event_rule
+      event: "#event:signed_up"
+      properties:
+        - property: "#property:session_id"
 ```
 
 ```bash
 rudder-cli validate -l ./
 rudder-cli apply --dry-run -l ./
-rudder-cli apply -l ./
+rudder-cli apply -l ./ --confirm=false   # after the user approves the dry run
 ```
 
 **Safe because:** New optional property doesn't break existing SDKs.
 
 ## Pattern 2: Making a Property Required
 
-**Scenario:** `session_id` was optional, now must be required.
+**Scenario:** `session_id` was optional on Product View, now must be required.
 
-**Phased approach:**
+`required` is set only on the tracking plan rule, so the change is one line in the plan. The phased approach is about timing, not about moving the setting.
 
 ```yaml
-# Phase 1: Add to tracking plan as required (not event definition)
-# tracking-plans/web-app.yaml
-spec:
-  events:
-    - event: "urn:rudder:event/product-viewed"
-      rules:
-        - property: "urn:rudder:property/session_id"
-          required: true  # Required for this plan only
+# Phase 1: keep it optional while SDKs roll out, and report violations on the source
+# tracking-plans/web-app.yaml, rule product_view_rule
+      properties:
+        - property: "#property:order_id"
+        - property: "#property:session_id"
+```
+
+On the source spec, keep `drop_other_violations: false` and `propagate_violations: true`, so a violation is reported and the event still flows. See `rudder-tracking-plans` for the settings.
+
+```yaml
+# Phase 2: after the SDKs send it, make it required
+# tracking-plans/web-app.yaml, rule product_view_rule
+      properties:
+        - property: "#property:order_id"
+        - property: "#property:session_id"
+          required: true  # Required for this plan
 ```
 
 ```bash
-# Apply and monitor for violations
-rudder-cli apply -l ./
+# Apply each phase and monitor for violations
+rudder-cli apply --dry-run -l ./
+rudder-cli apply -l ./ --confirm=false   # after the user approves the dry run
 ```
 
-```yaml
-# Phase 2: After SDKs updated, make required at event level
-# events/product-viewed.yaml
-spec:
-  rules:
-    - property: "urn:rudder:property/session_id"
-      required: true  # Now required everywhere
-```
-
-**Safe because:** Tracking plan override catches violations before hard requirement.
+**Safe because:** The violation report shows which SDKs still miss the property before it becomes a hard requirement.
 
 ## Pattern 3: Renaming an Event (Breaking Change)
 
 **Scenario:** Rename `Product View` to `Product Viewed`.
 
-**Never do this directly!** It breaks existing SDKs.
+**Never do this directly!** It breaks existing SDKs. The old and the new event can both exist during the transition, because their names differ.
 
 ```yaml
-# 1. Create new event with correct name
-# events/product-viewed.yaml (NEW)
-version: "rudder/v1"
-kind: "event"
+# 1. Create the new event with the correct name
+# data-catalog/events/events.yaml (add the event, keep the old one)
+version: rudder/v1
+kind: events
 metadata:
-  name: "events"
+  name: events
 spec:
-  name: "Product Viewed"  # New name
-  rules:
-    # Same rules as old event
+  events:
+    - id: product_view
+      name: Product View          # Old (deprecated)
+      event_type: track
+    - id: product_viewed
+      name: Product Viewed        # New name
+      event_type: track
+    - id: order_completed
+      name: Order Completed
+      event_type: track
+    - id: legacy_signup
+      name: Legacy Signup
+      event_type: track
+    - id: signed_up
+      name: Signed Up
+      event_type: track
 ```
 
 ```yaml
-# 2. Add both to tracking plans
+# 2. Add a rule for the new event, with the same properties as the old rule
 # tracking-plans/web-app.yaml
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: web-app
 spec:
-  events:
-    - event: "urn:rudder:event/product-view"      # Old (deprecated)
-    - event: "urn:rudder:event/product-viewed"    # New
+  id: web_app
+  display_name: Web App Tracking Plan
+  rules:
+    - id: product_view_rule
+      type: event_rule
+      event: "#event:product_view"          # Old (deprecated)
+      properties:
+        - property: "#property:order_id"
+    - id: product_viewed_rule
+      type: event_rule
+      event: "#event:product_viewed"        # New
+      properties:
+        - property: "#property:order_id"
+    - id: order_completed_rule
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        - property: "#property:shipping_street"
+        - property: "#property:shipping_city"
+    - id: legacy_signup_rule
+      type: event_rule
+      event: "#event:legacy_signup"
+      properties:
+        - property: "#property:session_id"
+    - id: signed_up_rule
+      type: event_rule
+      event: "#event:signed_up"
+      properties:
+        - property: "#property:session_id"
 ```
 
 ```bash
 # 3. Update SDKs to use new event name
 # 4. Monitor both events in analytics
-# 5. After transition period, remove old event
+# 5. After transition period, remove the old rule and the old event
 ```
 
 ```yaml
-# tracking-plans/web-app.yaml (after transition)
+# tracking-plans/web-app.yaml (after transition): the product_view rule is gone
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: web-app
+spec:
+  id: web_app
+  display_name: Web App Tracking Plan
+  rules:
+    - id: product_viewed_rule
+      type: event_rule
+      event: "#event:product_viewed"
+      properties:
+        - property: "#property:order_id"
+    - id: order_completed_rule
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        - property: "#property:shipping_street"
+        - property: "#property:shipping_city"
+    - id: legacy_signup_rule
+      type: event_rule
+      event: "#event:legacy_signup"
+      properties:
+        - property: "#property:session_id"
+    - id: signed_up_rule
+      type: event_rule
+      event: "#event:signed_up"
+      properties:
+        - property: "#property:session_id"
+```
+
+```yaml
+# data-catalog/events/events.yaml (after transition): the product_view event is gone
+version: rudder/v1
+kind: events
+metadata:
+  name: events
 spec:
   events:
-    # - event: "urn:rudder:event/product-view"  # Removed
-    - event: "urn:rudder:event/product-viewed"
+    - id: product_viewed
+      name: Product Viewed
+      event_type: track
+    - id: order_completed
+      name: Order Completed
+      event_type: track
+    - id: legacy_signup
+      name: Legacy Signup
+      event_type: track
+    - id: signed_up
+      name: Signed Up
+      event_type: track
 ```
 
 ```bash
-# 6. Delete old event definition
-rudder-cli apply -l ./  # Will show "Deleted [event] Product View"
+# 6. Apply. The dry run lists the old event and its rule under "Removed resources:"
+rudder-cli apply --dry-run -l ./
+rudder-cli apply -l ./ --confirm=false   # after the user approves the dry run
 ```
 
 ## Pattern 4: Deprecating an Event
@@ -123,27 +358,68 @@ rudder-cli apply -l ./  # Will show "Deleted [event] Product View"
 **Scenario:** Remove `Legacy Signup` event.
 
 ```yaml
-# 1. Add deprecation notice
-# events/legacy-signup.yaml
+# 1. Add a deprecation notice
+# data-catalog/events/events.yaml
+version: rudder/v1
+kind: events
+metadata:
+  name: events
 spec:
-  name: "Legacy Signup"
-  description: "DEPRECATED: Use 'Signed Up' instead. Will be removed 2024-06-01."
+  events:
+    - id: product_view
+      name: Product View
+      event_type: track
+    - id: order_completed
+      name: Order Completed
+      event_type: track
+    - id: legacy_signup
+      name: Legacy Signup
+      event_type: track
+      description: "DEPRECATED: Use 'Signed Up' instead. Will be removed 2024-06-01."
+    - id: signed_up
+      name: Signed Up
+      event_type: track
 ```
 
 ```yaml
-# 2. Remove from tracking plans (events still validate)
+# 2. Remove the rule from the tracking plan
 # tracking-plans/web-app.yaml
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: web-app
 spec:
-  events:
-    # - event: "urn:rudder:event/legacy-signup"  # Removed from plan
-    - event: "urn:rudder:event/signed-up"        # Use this instead
+  id: web_app
+  display_name: Web App Tracking Plan
+  rules:
+    - id: product_view_rule
+      type: event_rule
+      event: "#event:product_view"
+      properties:
+        - property: "#property:order_id"
+    - id: order_completed_rule
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        - property: "#property:shipping_street"
+        - property: "#property:shipping_city"
+    # The legacy_signup rule is removed from the plan
+    - id: signed_up_rule                       # Use this instead
+      type: event_rule
+      event: "#event:signed_up"
+      properties:
+        - property: "#property:session_id"
 ```
 
 ```bash
 # 3. Communicate to SDK teams
-# 4. After deadline, delete event file and apply
-rm events/legacy-signup.yaml
-rudder-cli apply -l ./
+# 4. After the deadline, delete the event from events.yaml, then:
+rudder-cli apply --dry-run -l ./
+rudder-cli apply -l ./ --confirm=false   # after the user approves the dry run
 ```
 
 ## Pattern 5: Adding a Custom Type to Existing Properties
@@ -152,56 +428,98 @@ rudder-cli apply -l ./
 
 ```yaml
 # 1. Create the custom type
-# custom-types/address-type.yaml
-version: "rudder/v1"
-kind: "custom-type"
+# data-catalog/custom-types/custom-types.yaml
+version: rudder/v1
+kind: custom-types
 metadata:
-  name: "custom-types"
+  name: address-types
 spec:
-  name: "AddressType"
-  type: "object"
-  config:
-    properties:
-      - property: "urn:rudder:property/street"
-        required: true
-      - property: "urn:rudder:property/city"
-        required: true
-      - property: "urn:rudder:property/state"
-        required: true
-      - property: "urn:rudder:property/zipcode"
-        required: true
+  types:
+    - id: address_type
+      name: AddressType
+      type: object
+      properties:
+        - property: "#property:street"
+          required: true
+        - property: "#property:city"
+          required: true
+        - property: "#property:state"
+          required: true
+        - property: "#property:zipcode"
+          required: true
 ```
 
 ```yaml
-# 2. Create wrapper property
-# properties/shipping-address.yaml
-version: "rudder/v1"
-kind: "property"
+# 2. Create the properties the type lists, and the wrapper property.
+# The wrapper takes the custom type as its type.
+# data-catalog/properties/address-properties.yaml
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: address-properties
 spec:
-  name: "shipping_address"
-  customType: "urn:rudder:custom-type/address-type"
-  description: "Customer shipping address"
+  properties:
+    - id: street
+      name: street
+      type: string
+    - id: city
+      name: city
+      type: string
+    - id: state
+      name: state
+      type: string
+    - id: zipcode
+      name: zipcode
+      type: string
+    - id: shipping_address
+      name: shipping_address
+      type: "#custom-type:address_type"
+      description: Customer shipping address
 ```
 
 ```yaml
-# 3. Update event to use new property
-# events/order-completed.yaml
+# 3. Add the wrapper to the Order Completed rule, and keep the old properties during the transition
+# tracking-plans/web-app.yaml
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: web-app
 spec:
+  id: web_app
+  display_name: Web App Tracking Plan
   rules:
-    # Old individual properties (keep during transition)
-    - property: "urn:rudder:property/shipping_street"
-    - property: "urn:rudder:property/shipping_city"
-    # ... etc
-
-    # New custom type property
-    - property: "urn:rudder:property/shipping_address"
-      customType: "urn:rudder:custom-type/address-type"
+    - id: product_view_rule
+      type: event_rule
+      event: "#event:product_view"
+      properties:
+        - property: "#property:order_id"
+    - id: order_completed_rule
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        # Old individual properties (keep during transition)
+        - property: "#property:shipping_street"
+        - property: "#property:shipping_city"
+        # New custom type property
+        - property: "#property:shipping_address"
+    - id: legacy_signup_rule
+      type: event_rule
+      event: "#event:legacy_signup"
+      properties:
+        - property: "#property:session_id"
+    - id: signed_up_rule
+      type: event_rule
+      event: "#event:signed_up"
+      properties:
+        - property: "#property:session_id"
 ```
 
 ```bash
-# 4. After SDKs migrate, remove old properties
+# 4. After SDKs migrate, remove the old properties from the rule
 ```
 
 ## Multi-Workspace Management
@@ -218,6 +536,8 @@ workspaces/
     └── (imported from prod workspace)
 ```
 
+The CLI loads every `.yaml` and `.yml` file under `-l`. Run each command from inside one workspace directory, never from `workspaces/`, or the three projects load as one and their ids collide.
+
 ### Switch Workspaces
 
 ```bash
@@ -231,23 +551,28 @@ rudder-cli workspace info --json
 
 ### Promote Changes
 
-`apply` writes to the workspace of the CLI's token, whichever directory you run it in. Switch workspaces (above) before each step, and check that `workspaceID` is the directory's workspace before you apply. Take that workspace's ID from the user, or from the `workspace info --json` output recorded when the directory was imported. Never take it from `metadata.import` in the specs, because the `cp -r` steps below copy another workspace's `workspace_id` along with the files.
+`apply` writes to the workspace of the CLI's token, whichever directory you run it in. Switch workspaces (above) before each step, and check that `workspaceID` is the directory's workspace before you apply. Take that workspace's ID from the user, or from the `workspace info --json` output recorded when the directory was imported. Never take it from `metadata.import` in the specs, because the `cp -r` steps below copy another workspace's `workspace_id` along with the files. A spec that carries another workspace's import metadata is treated as new in this workspace, so staging and production create their own resources.
 
 ```bash
 # 1. Develop and test in dev workspace
 cd workspaces/development
 rudder-cli workspace info --json   # workspaceID must be the dev workspace
-rudder-cli apply -l ./
+rudder-cli apply --dry-run -l ./
+rudder-cli apply -l ./ --confirm=false   # after the user approves the dry run
 
 # 2. Switch to the staging workspace, copy to staging, apply
-cp -r data-catalog ../staging/
+cp -r data-catalog tracking-plans ../staging/
 cd ../staging
 rudder-cli workspace info --json   # workspaceID must be the staging workspace
-rudder-cli apply -l ./
+rudder-cli apply --dry-run -l ./
+rudder-cli apply -l ./ --confirm=false   # after the user approves the dry run
 
 # 3. After testing, switch to the production workspace, copy, apply
-cp -r data-catalog ../production/
+cp -r data-catalog tracking-plans ../production/
 cd ../production
 rudder-cli workspace info --json   # workspaceID must be the production workspace
-rudder-cli apply -l ./
+rudder-cli apply --dry-run -l ./
+rudder-cli apply -l ./ --confirm=false   # after the user approves the dry run
 ```
+
+Import writes into `imported/` (for example `imported/data-catalog/` and `imported/data-catalog/trackingplans/`). Move the files out of `imported/` into your own layout before you copy them between workspaces.
