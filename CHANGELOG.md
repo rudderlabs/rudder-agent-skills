@@ -26,6 +26,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-core` 0.0.17 / instrumentation, catalog, tracking plan, data graph and
+  debugging skills.** The YAML in these skills now validates with `rudder-cli` 2.1.0:
+  plural kinds, `id` lists, `#kind:id` references, snake_case config, `event_type`, and
+  rules in the tracking plan. Unplanned events are handled with the `drop_*` settings on
+  the event stream source, not `governance` on the plan. Removed `validate --verbose`,
+  `rudder-cli get`, `typer init` and the `log` and `forward` modes, which do not exist.
+  Non-interactive `apply` examples pass `--confirm=false`, and the skills list the exit
+  codes. The catalog and tracking plan skills have a variants and discriminator section.
+  The data graph skill fixes the worked example, the column description limit and the
+  troubleshooting messages, and says that `data-graphs validate` checks the warehouse.
+  `rudder-environment-check` checks the CLI version.
+
+- **`rudder-cli` 0.0.7 / `rudder-import-and-evolve`.** Documents the real `imported/`
+  layout, the `metadata.import` shape, what import covers, the secrets var file, and
+  that import refuses an existing `imported/` or a project with pending changes.
+  Removes `--force`, `--resources` and re-import to overwrite. The evolution patterns
+  are `rudder/v1` specs that pass `validate`.
+
 - **`rudder-ai-events` 0.0.13.** The skills no longer name an SDK or checker release.
   .NET plans resolve the latest `RudderStack.AI` from NuGet like the other SDKs, with
   0.19.2 as the floor (earlier releases lack the `System.Text.Json` security floor).
