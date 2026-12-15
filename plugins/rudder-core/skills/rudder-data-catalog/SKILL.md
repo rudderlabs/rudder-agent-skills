@@ -467,6 +467,8 @@ For the full code-first workflow, see `rudder-code-first-instrumentation` skill.
 
 ## Validation Commands
 
+Put each kind in its own file. In one test with 2.1.0, a tracking plan rule that referenced a non-track event defined in a second `---` document of the same file failed with `looking up event: <id> failed`, and the same specs in separate files passed.
+
 ```bash
 # Validate all resources. Run it on the project root, not a subfolder.
 rudder-cli validate -l ./
