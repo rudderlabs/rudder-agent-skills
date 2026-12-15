@@ -26,6 +26,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-cli` 0.0.8 / `rudder-cli-setup`, `rudder-cli-workflow`, `rudder-transformations`, README.**
+  The skills match rudder-cli 2.1.0. `rudder-cli-workflow` drops `validate --verbose`,
+  uses the real error text, lists `apply --json`, `validate --json`, `destroy` and the
+  exit codes 0 to 4, names every plan section, and tells the agent to point `-l` at the
+  spec folder because `-l ./` parses every YAML file under it. The plain accounts table
+  no longer needs a terminal from 2.1.0. `rudder-cli-setup` adds exit codes,
+  `auth login --json`, the 5 minute sign-in limit, token expiry warnings, EU routing and
+  the API URL variable, telemetry and its opt-out, `RUDDER_CLI_VERSION`, the keychain
+  failure on Linux and what `--with-token` stores, and says what 2.x changed.
+  `rudder-transformations` uses `transformEvent` for Python and describes
+  `transformations test` as a remote test that stages unpublished versions, writes
+  `test-results.json` and needs `--force` on a second run. The README names
+  `rudder-cli typer` and its four platforms.
+
 - **`rudder-ai-events` 0.0.13.** The skills no longer name an SDK or checker release.
   .NET plans resolve the latest `RudderStack.AI` from NuGet like the other SDKs, with
   0.19.2 as the floor (earlier releases lack the `System.Text.Json` security floor).
