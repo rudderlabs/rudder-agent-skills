@@ -285,7 +285,7 @@ above swallows it. Without it, an event fired inside a `try` whose `catch` shows
 error will report a *successful* action as a failure. (Being fixed upstream in
 a future release; until then, every consumer needs these two lines.)
 
-> Kotlin and Swift clients take an SDK instance rather than a resolver — mobile apps
+> Kotlin, Swift and Go clients take an SDK instance rather than a resolver — mobile apps
 > construct the SDK themselves, so there is no swap to survive. Do not carry this pattern
 > across platforms.
 
@@ -456,7 +456,7 @@ spec:
 Then generate per plan and platform:
 
 ```bash
-for p in typescript kotlin swift; do
+for p in typescript kotlin swift go; do
   rudder-cli typer generate --local --location ../catalog \
     --tracking-plan-id storefront --platform "$p" --output "clients/$p"
 done
@@ -567,7 +567,7 @@ survives.
 | Symptom | Cause |
 | --- | --- |
 | `--local is experimental; enable it by setting both …` | one or both feature flags are off — check both |
-| `unsupported platform: …` | `--platform` is required: `typescript`, `kotlin` or `swift` |
+| `unsupported platform: …` | `--platform` is required and must be one of `typescript`, `kotlin`, `swift` or `go` |
 | `multiple tracking plans found` | pass `--tracking-plan-id`; the error lists the ids |
 | `'kind' must be one of [...]` | a resource kind generation doesn't own, on a CLI older than 0.21.0 — upgrade |
 | `cross-device link` | repo on a different volume than `/tmp` on a CLI older than 0.22.0 — set `TMPDIR` beside the repo |

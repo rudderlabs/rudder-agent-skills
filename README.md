@@ -87,7 +87,7 @@ npx skills add rudderlabs/rudder-agent-skills -a cursor
 |---|---|
 | `rudder-cli-workflow` | Iterating on RudderStack resources with validate → dry-run → apply |
 | `rudder-import-and-evolve` | Importing existing RudderStack resources to CLI management |
-| `rudder-typer-workflow` | Generating type-safe clients (TypeScript/Kotlin/Swift) from tracking plans, offline with `--local` |
+| `rudder-typer-workflow` | Generating type-safe clients (TypeScript, Kotlin, Swift and Go) from tracking plans, offline with `--local` |
 | `rudder-transformations` | Creating, editing, or managing transformations and libraries |
 | `rudder-cli-setup` | Installing and authenticating rudder-cli |
 
