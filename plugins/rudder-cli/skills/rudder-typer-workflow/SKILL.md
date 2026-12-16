@@ -199,7 +199,14 @@ Custom types become named unions/enums shared across events; a property's `enum`
 becomes a union scoped to that property. Optional plan properties become optional
 fields. The client also stamps a `ruddertyper` context block (platform, CLI version,
 plan ID and version) onto every call, which is how you tell typed traffic apart
-downstream.
+downstream. Generated with `--local`, the version in that block is always `0`, because a
+spec on disk has no workspace version. Real versions appear only when you generate from
+the workspace or from a snapshot.
+
+Kotlin, Swift and Go clients take an SDK instance, not a resolver. Since rudder-cli 2.0.0
+the Swift initializer is `RudderTyperAnalytics(analytics:trackingPlanId:trackingPlanVersion:)`.
+The two plan arguments default to the values the client was generated with, so
+`RudderTyperAnalytics(analytics: analytics)` still compiles. Pass both or neither.
 
 ## The event-drop footgun
 
