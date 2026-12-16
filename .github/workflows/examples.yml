@@ -18,9 +18,9 @@ permissions:
   contents: read
 
 env:
-  # Must match PINNED_CLI in tp-sync.sh — the generated client embeds its generator
-  # version, so a different CLI here reports a false diff.
-  RUDDER_CLI_VERSION: 0.25.1
+  # Generator output can change between releases, so pin one. tp-sync.sh accepts any
+  # release from its MIN_CLI up and ignores the version stamp in the generated header.
+  RUDDER_CLI_VERSION: 2.1.0
 
 jobs:
   examples:
@@ -73,21 +73,14 @@ jobs:
       - name: Example catalogs load and generate
         run: |
           set -euo pipefail
-          # `validate` needs a workspace token; `typer generate --local` is the offline
-          # loader, so it is what proves the specs are well-formed here.
+          # `typer generate --local` loads and validates the specs offline, so it is
+          # what proves the specs are well-formed here.
           #
           # An event type the platform doesn't support is SKIPPED with a warning on
-          # stdout and exit 0 -- so exit status alone would pass with a method missing.
-          # tp-sync.sh guards this; a workflow calling the generator directly has to
-          # guard it too, which is the whole point of the gate.
+          # stdout. Without --strict (rudder-cli 2.0.0+) the exit code is still 0, so a
+          # method could be missing and the job would pass. --strict makes it an error.
           gen() {
-            local out
-            out="$(rudder-cli typer generate --local "$@" 2>&1)" || { echo "$out"; return 1; }
-            echo "$out"
-            if grep -q 'Warning:' <<<"$out"; then
-              echo "::error::generator skipped part of the plan -- see the warning above"
-              return 1
-            fi
+            rudder-cli typer generate --local --strict "$@"
           }
           gen --location examples/instrumentation-e2e/catalog \
             --tracking-plan-id storefront --platform typescript --output "$(mktemp -d)"

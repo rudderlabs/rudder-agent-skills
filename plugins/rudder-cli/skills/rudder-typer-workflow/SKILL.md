@@ -218,8 +218,8 @@ file. When both sides land in one commit, that commit is the provenance, and the
 check still proves the client matches the catalog.
 
 Wrap the raw command in a small sync script rather than asking people to remember the
-flags. Copy `references/tp-sync.sh`, which also pins the
-minimum CLI version, sets `TMPDIR` beside the repo (belt-and-braces: the CLI renames a temp file onto
+flags. Copy `references/tp-sync.sh`, which also enforces a
+minimum CLI version (any newer release, 2.x included, works), sets `TMPDIR` beside the repo (belt-and-braces: the CLI renames a temp file onto
 the target, which fails across volumes on older CLIs), and offers a `--check` mode.
 
 ### Merge order, when the catalog is a separate repo
@@ -236,8 +236,9 @@ The above is a convention, and conventions hold as long as everyone remembers th
 `references/typed-client-drift.yml` regenerates against the
 catalog's default branch and fails if the committed client differs — which enforces
 the merge order mechanically, because a consumer PR ahead of its catalog change cannot
-pass. Pin the CLI version in that job: the generated header embeds it, so an unpinned
-CLI turns every release into a spurious diff.
+pass. Pin the CLI version in that job, since generator output can change between
+releases. `tp-sync.sh --check` ignores the version stamp in the generated header, so a
+newer CLI does not report a diff on the stamp alone.
 
 ## Mixed-kind projects
 
@@ -260,7 +261,7 @@ and still validates every kind.
 | `cross-device link` on generate | repo on a different volume than `/tmp` on a CLI older than 0.22.0 — set `TMPDIR` beside the repo |
 | `error TS2345: … not assignable to parameter of type '() => RudderAnalytics'` | you passed an SDK instance; pass a resolver |
 | Events stop arriving after the SDK loads, no errors | an instance was captured at construction — the resolver is the fix |
-| Generated client changes with no catalog change | a different CLI version; the header embeds it. Pin the CLI |
+| Generated client changes with no catalog change | a different CLI release. The header stamp changes with every release and the generated code can too. Pin the CLI |
 | Regenerating drops events you did not touch | you generated from a stale catalog branch. Check `SOURCE.md` |
 
 ## Red flags — stop

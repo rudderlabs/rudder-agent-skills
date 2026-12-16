@@ -54,12 +54,13 @@ jobs:
           token: ${{ secrets.CATALOG_READ_TOKEN }}
           persist-credentials: false
 
-      # Pin the CLI. The generated header embeds the version that produced it, so an
-      # unpinned CLI turns every release into a spurious diff. Bump this in the same
-      # PR that commits a client regenerated with the newer CLI.
+      # Pin the CLI. Generator output can change between releases, so an unpinned CLI
+      # turns a release into a diff that is not drift. tp-sync.sh ignores the version
+      # stamp in the header, but not changes to the generated code. Bump this in the
+      # same PR that commits a client regenerated with the newer CLI.
       - name: Install rudder-cli
         env:
-          RUDDER_CLI_VERSION: 0.25.1
+          RUDDER_CLI_VERSION: 2.1.0
         run: |
           curl -fsSL "https://github.com/rudderlabs/rudder-iac/releases/download/v${RUDDER_CLI_VERSION}/rudder-cli_Linux_x86_64.tar.gz" \
             | tar -xz -C /usr/local/bin rudder-cli

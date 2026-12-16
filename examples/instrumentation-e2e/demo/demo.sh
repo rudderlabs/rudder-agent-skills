@@ -38,17 +38,17 @@ beat() { echo; }
 # ── preflight ────────────────────────────────────────────────────────────────
 fail() { echo -e "${RED}error:${COLOR_RESET} $*" >&2; exit 1; }
 
-# Step 6 runs `npm run tp:check`, which demands the exact version the committed client
-# was generated with. Read that pin out of tp-sync.sh rather than restating it, so this
-# preflight cannot drift from the thing it is guarding -- and fail here rather than
-# eight steps into a presentation.
-pinned="$(sed -n 's/^PINNED_CLI="\([^"]*\)".*/\1/p' "$APP/scripts/tp-sync.sh")"
-[ -n "$pinned" ] || fail "could not read PINNED_CLI from $APP/scripts/tp-sync.sh"
+# Step 2 runs `npm run tp:sync`, which needs the CLI floor tp-sync.sh enforces. Read
+# that floor out of tp-sync.sh rather than restating it, so this preflight cannot drift
+# from the thing it is guarding -- and fail here rather than eight steps into a
+# presentation.
+min_cli="$(sed -n 's/^MIN_CLI="\([^"]*\)".*/\1/p' "$APP/scripts/tp-sync.sh")"
+[ -n "$min_cli" ] || fail "could not read MIN_CLI from $APP/scripts/tp-sync.sh"
 command -v rudder-cli >/dev/null 2>&1 \
-  || fail "rudder-cli not on PATH ($pinned required). https://github.com/rudderlabs/rudder-iac/releases"
+  || fail "rudder-cli not on PATH (>= $min_cli required). https://github.com/rudderlabs/rudder-iac/releases"
 cli="$(rudder-cli --version | awk '{print $NF}')"
-[ "$cli" = "$pinned" ] \
-  || fail "rudder-cli $cli is installed; this demo needs exactly $pinned (step 6 runs tp:check)."
+[ "$(printf '%s\n%s\n' "$min_cli" "$cli" | sort -V | head -n1)" = "$min_cli" ] \
+  || fail "rudder-cli $cli is installed; this demo needs $min_cli or newer."
 command -v node >/dev/null 2>&1 || fail "node not on PATH (20+ required)."
 node_major="$(node --version | sed 's/^v\([0-9]*\).*/\1/')"
 [ "$node_major" -ge 20 ] || fail "node $(node --version) is too old; 20+ required."

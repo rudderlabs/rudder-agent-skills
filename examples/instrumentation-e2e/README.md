@@ -47,24 +47,23 @@ already installed, the whole of Part 1 is seconds — installing the CLI is the 
 
 ## Prerequisites
 
-- **rudder-cli 0.25.1** — check with `rudder-cli --version`:
+- **rudder-cli 0.25.0 or newer** (2.1.0 at the time of writing) — check with
+  `rudder-cli --version`:
 
   ```bash
-  curl -fsSL https://github.com/rudderlabs/rudder-iac/releases/download/v0.25.1/rudder-cli_Darwin_arm64.tar.gz \
+  curl -fsSL https://github.com/rudderlabs/rudder-iac/releases/download/v2.1.0/rudder-cli_Darwin_arm64.tar.gz \
     | tar -xz -C /usr/local/bin rudder-cli
   ```
 
   Swap the asset for your platform — [all releases](https://github.com/rudderlabs/rudder-iac/releases).
   Installing the CLI is the only slow part here; everything after it takes seconds.
 
-  **Why a pinned version and not "latest".** Two different floors meet here. `--local`
-  went GA in 0.25.0 ([rudder-iac#821](https://github.com/rudderlabs/rudder-iac/pull/821)),
-  so 0.25.0 is the oldest release that generates without feature flags — that is the
-  `MIN_CLI` the sync script enforces. But the generated client embeds the version that
-  produced it, so `npm run tp:check` compares against one exact version, `PINNED_CLI`.
-  Any other release reports a diff that is not drift. 0.25.1 is what the committed
-  client here was generated with; a newer CLI will fail step 6 until someone bumps
-  `PINNED_CLI` and commits the regenerated client together.
+  **The version floor.** `--local` went GA in 0.25.0
+  ([rudder-iac#821](https://github.com/rudderlabs/rudder-iac/pull/821)), so 0.25.0 is
+  the oldest release that generates without feature flags. That is the `MIN_CLI` the
+  sync script enforces, and any newer release works. The generated client embeds the
+  version that produced it, and `npm run tp:check` ignores that stamp when it compares.
+  Generator output can still change between releases, so pin one release in CI.
 - **Node 20+**
 
 No account, no access token, no `rudder-cli auth login`, and no feature flags to enable.
@@ -334,8 +333,8 @@ typecheck: PASS      tests: PASS      build: PASS
 tp:check:  FAIL   ← the only gate that notices
 ```
 
-Pin the CLI version in that job. The generated header embeds it, so an unpinned CLI turns
-every release into a diff that looks like a change and isn't.
+Pin the CLI version in that job. Generator output can change between releases, so an
+unpinned CLI can turn a release into a diff that is not drift.
 
 ---
 

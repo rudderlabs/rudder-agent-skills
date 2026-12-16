@@ -27,8 +27,8 @@ through `npm run tp:check`, which carries the guard itself:
 - **The catalog's default branch**, not a ref derived from the PR. The question is "is
   this client reproducible from catalog main?", which is what makes the merge order
   mechanical rather than advisory.
-- **A pinned CLI version.** The generated header embeds it, so an unpinned CLI turns
-  every release into a diff that looks like drift and isn't.
+- **A pinned CLI version.** Generator output can change between releases, so an unpinned
+  CLI can turn a release into a diff that looks like drift and isn't.
 - **A `Warning:` guard** wherever a workflow calls the generator *directly* rather than
   through `tp-sync.sh`. An unsupported event type is skipped with a warning on stdout and
   exit 0, so an unguarded step goes green with a method missing. Grep for the bare
@@ -47,7 +47,7 @@ diff -u src/analytics/generated/index.ts "$tmp/index.ts" \
   || { echo "run 'npm run tp:sync' and commit the result" >&2; exit 1; }
 ```
 
-See `examples/instrumentation-e2e/app/scripts/tp-sync.sh` for the version-gating and
+See `examples/instrumentation-e2e/app/scripts/tp-sync.sh` for the version floor and
 provenance-writing around it.
 
 ### What it catches
@@ -61,7 +61,9 @@ provenance-writing around it.
 ### Three things that make it flaky if you skip them
 
 1. **Pin the CLI version.** The `ruddertyper` context block in every generated file
-   carries `rudderCLIVersion`. Bump the pin in the same PR that commits a client
+   carries `rudderCLIVersion`, and the header names the CLI too. `tp-sync.sh --check`
+   blanks both before it compares, so the stamp alone never reports drift, but generated
+   code can differ between releases. Bump the pin in the same PR that commits a client
    regenerated with the newer CLI.
 2. **Check out the catalog's default branch**, not a ref derived from the PR.
 3. **Set `TMPDIR` beside the repo** on CLIs older than 0.22.0, or the temp-file rename
