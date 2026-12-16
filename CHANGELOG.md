@@ -27,9 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **`rudder-core` / `rudder-setup`.** The skill sets `RUDDERSTACK_CLI_SKILL=rudder-setup`
-  on every rudder-cli command it runs. A rudder-cli that reads the variable
-  (rudderlabs/rudder-iac#1054) adds the name to its usage telemetry and to the
-  User-Agent of its API calls. An older rudder-cli ignores it, and one with telemetry
+  on every rudder-cli command it runs. rudder-cli 1.4.0 and later read the variable
+  (rudderlabs/rudder-iac#1054) and add the name to the usage telemetry and to the
+  User-Agent of API calls. An older rudder-cli ignores it, and one with telemetry
   turned off sends neither.
 
 - **`rudder-core` 0.0.16 / `rudder-setup`.** Step 8 no longer waits for delivery
