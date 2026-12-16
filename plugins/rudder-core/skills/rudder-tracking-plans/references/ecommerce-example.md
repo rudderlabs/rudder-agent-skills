@@ -1,76 +1,19 @@
 # E-Commerce Tracking Plans Example
 
-Complete example showing how different applications use the same event catalog with different tracking plan configurations.
+Complete example showing how different applications use the same event catalog with different tracking plans. Every file here passes `rudder-cli validate` together with the catalog in `rudder-data-catalog/references/ecommerce-example.md`.
 
 ## Scenario
 
 An e-commerce company has:
-- **Web App** - Full shopping experience
-- **Mobile App** - Simplified checkout flow
-- **Kiosk** - In-store product lookup only
+- **Web App**: full shopping experience
+- **Mobile App**: simplified checkout flow
+- **Kiosk**: in-store product lookup only
 
 Each needs different tracking rules from the same event catalog.
 
 ## Shared Events (Data Catalog)
 
-```yaml
-# events/ecommerce.yaml
-version: "rudder/v1"
-kind: "event"
-metadata:
-  name: "events"
-spec:
-  name: "Product Viewed"
-  description: "User viewed a product detail page"
-  category: "urn:rudder:category/ecommerce"
-  rules:
-    - property: "urn:rudder:property/product"
-      required: true
-      customType: "urn:rudder:custom-type/product-type"
-    - property: "urn:rudder:property/page_url"
-    - property: "urn:rudder:property/referrer_url"
-    - property: "urn:rudder:property/session_id"
-    - property: "urn:rudder:property/device_id"
----
-version: "rudder/v1"
-kind: "event"
-metadata:
-  name: "events"
-spec:
-  name: "Product Added to Cart"
-  description: "User added a product to their cart"
-  category: "urn:rudder:category/ecommerce"
-  rules:
-    - property: "urn:rudder:property/product"
-      required: true
-      customType: "urn:rudder:custom-type/product-type"
-    - property: "urn:rudder:property/quantity"
-      required: true
-    - property: "urn:rudder:property/cart_total"
-    - property: "urn:rudder:property/session_id"
----
-version: "rudder/v1"
-kind: "event"
-metadata:
-  name: "events"
-spec:
-  name: "Order Completed"
-  description: "Customer completed a purchase"
-  category: "urn:rudder:category/ecommerce"
-  rules:
-    - property: "urn:rudder:property/order_id"
-      required: true
-    - property: "urn:rudder:property/order_total"
-      required: true
-    - property: "urn:rudder:property/customer_email"
-      required: true
-    - property: "urn:rudder:property/products"
-      required: true
-    - property: "urn:rudder:property/shipping_address"
-      customType: "urn:rudder:custom-type/address-type"
-    - property: "urn:rudder:property/billing_address"
-      customType: "urn:rudder:custom-type/address-type"
-```
+The three events (Product Viewed, Product Added to Cart, Order Completed), their properties and custom types are defined in `rudder-data-catalog/references/ecommerce-example.md`. Events do not carry property rules. Each plan below lists the properties per event.
 
 ## Web App Tracking Plan
 
@@ -78,28 +21,52 @@ Full e-commerce funnel with attribution tracking:
 
 ```yaml
 # tracking-plans/web-app.yaml
-version: "rudder/v1"
-kind: "tracking-plan"
+version: rudder/v1
+kind: tracking-plan
 metadata:
-  name: "tracking-plans"
+  name: web-app
 spec:
-  name: "Web App Tracking Plan"
-  description: "Full e-commerce experience for web browsers"
-  events:
-    - event: "urn:rudder:event/product-viewed"
-      rules:
-        # Require page context for web attribution
-        - property: "urn:rudder:property/page_url"
+  id: web_app
+  display_name: Web App Tracking Plan
+  description: Full e-commerce experience for web browsers
+  rules:
+    - id: web_product_viewed
+      type: event_rule
+      event: "#event:product_viewed"
+      properties:
+        - property: "#property:product"
           required: true
-        - property: "urn:rudder:property/referrer_url"
+        # Page context is required for web attribution
+        - property: "#property:page_url"
           required: true
-    - event: "urn:rudder:event/product-added-to-cart"
-    - event: "urn:rudder:event/order-completed"
-      rules:
-        # Require both addresses for web orders
-        - property: "urn:rudder:property/shipping_address"
+        - property: "#property:referrer_url"
           required: true
-        - property: "urn:rudder:property/billing_address"
+        - property: "#property:session_id"
+    - id: web_product_added_to_cart
+      type: event_rule
+      event: "#event:product_added_to_cart"
+      properties:
+        - property: "#property:product"
+          required: true
+        - property: "#property:quantity"
+          required: true
+        - property: "#property:cart_total"
+    - id: web_order_completed
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        - property: "#property:customer_email"
+          required: true
+        - property: "#property:products"
+          required: true
+        # Both addresses are required for web orders
+        - property: "#property:shipping_address"
+          required: true
+        - property: "#property:billing_address"
           required: true
 ```
 
@@ -109,29 +76,48 @@ Mobile-specific requirements:
 
 ```yaml
 # tracking-plans/mobile-app.yaml
-version: "rudder/v1"
-kind: "tracking-plan"
+version: rudder/v1
+kind: tracking-plan
 metadata:
-  name: "tracking-plans"
+  name: mobile-app
 spec:
-  name: "Mobile App Tracking Plan"
-  description: "iOS and Android shopping apps"
-  events:
-    - event: "urn:rudder:event/product-viewed"
-      rules:
-        # Require device_id for mobile attribution (not page_url)
-        - property: "urn:rudder:property/device_id"
+  id: mobile_app
+  display_name: Mobile App Tracking Plan
+  description: iOS and Android shopping apps
+  rules:
+    - id: mobile_product_viewed
+      type: event_rule
+      event: "#event:product_viewed"
+      properties:
+        - property: "#property:product"
           required: true
-    - event: "urn:rudder:event/product-added-to-cart"
-      rules:
-        - property: "urn:rudder:property/device_id"
+        # device_id gives mobile attribution, so page_url is not planned
+        - property: "#property:device_id"
           required: true
-    - event: "urn:rudder:event/order-completed"
-      rules:
-        # Mobile uses saved addresses, only shipping required
-        - property: "urn:rudder:property/shipping_address"
+    - id: mobile_product_added_to_cart
+      type: event_rule
+      event: "#event:product_added_to_cart"
+      properties:
+        - property: "#property:product"
           required: true
-        - property: "urn:rudder:property/device_id"
+        - property: "#property:quantity"
+          required: true
+        - property: "#property:device_id"
+          required: true
+    - id: mobile_order_completed
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        - property: "#property:products"
+          required: true
+        # Mobile uses saved addresses, so only shipping is required
+        - property: "#property:shipping_address"
+          required: true
+        - property: "#property:device_id"
           required: true
 ```
 
@@ -141,58 +127,108 @@ Limited event set for in-store kiosks:
 
 ```yaml
 # tracking-plans/kiosk.yaml
-version: "rudder/v1"
-kind: "tracking-plan"
+version: rudder/v1
+kind: tracking-plan
 metadata:
-  name: "tracking-plans"
+  name: kiosk
 spec:
-  name: "Kiosk Tracking Plan"
-  description: "In-store product lookup kiosks"
-  events:
-    # Only Product Viewed - no cart or checkout
-    - event: "urn:rudder:event/product-viewed"
-      rules:
-        - property: "urn:rudder:property/kiosk_id"
+  id: kiosk
+  display_name: Kiosk Tracking Plan
+  description: In-store product lookup kiosks
+  rules:
+    # Only Product Viewed: no cart or checkout on a kiosk
+    - id: kiosk_product_viewed
+      type: event_rule
+      event: "#event:product_viewed"
+      properties:
+        - property: "#property:product"
           required: true
-        - property: "urn:rudder:property/store_id"
+        - property: "#property:kiosk_id"
+          required: true
+        - property: "#property:store_id"
           required: true
 ```
 
-## Environment-Specific Plans
+## Linking a plan to a source
+
+The source spec links the plan and sets what happens to violations. See the Governance Settings section of the `rudder-tracking-plans` skill for the meaning of each setting.
 
 ```yaml
-# tracking-plans/web-app-production.yaml
+# sources/web-source.yaml
+version: rudder/v1
+kind: event-stream-source
+metadata:
+  name: web-source
 spec:
-  name: "Web App - Production"
+  id: web_source
+  name: Web App
+  type: javascript
   governance:
-    unplannedEvents: block      # Strict in production
-    violatingEvents: block
+    validations:
+      tracking_plan: "#tracking-plan:web_app"
+      config:
+        track:
+          drop_unplanned_events: true
+          drop_unplanned_properties: false
+          drop_other_violations: false
+          propagate_violations: true
+```
 
-# tracking-plans/web-app-development.yaml
+## Environment-Specific Governance
+
+One plan, two sources. The production source drops violations. The development source only reports them.
+
+```yaml
+# sources/web-source-production.yaml
+version: rudder/v1
+kind: event-stream-source
+metadata:
+  name: web-source-production
 spec:
-  name: "Web App - Development"
+  id: web_source_production
+  name: Web App Production
+  type: javascript
   governance:
-    unplannedEvents: log        # Lenient in development
-    violatingEvents: forward
+    validations:
+      tracking_plan: "#tracking-plan:web_app"
+      config:
+        track:
+          drop_unplanned_events: true
+          drop_unplanned_properties: false
+          drop_other_violations: true
+          propagate_violations: true
+```
+
+```yaml
+# sources/web-source-development.yaml
+version: rudder/v1
+kind: event-stream-source
+metadata:
+  name: web-source-development
+spec:
+  id: web_source_development
+  name: Web App Development
+  type: javascript
+  governance:
+    validations:
+      tracking_plan: "#tracking-plan:web_app"
+      config:
+        track:
+          drop_unplanned_events: false
+          drop_unplanned_properties: false
+          drop_other_violations: false
+          propagate_violations: true
 ```
 
 ## Gradual Rollout Pattern
 
-Start permissive, tighten over time:
+Start permissive, tighten over time. Change the `track` block of the source:
 
-```yaml
-# Phase 1: Log only
-governance:
-  unplannedEvents: log
-  violatingEvents: log
-
-# Phase 2: Forward violations
-governance:
-  unplannedEvents: forward
-  violatingEvents: forward
-
-# Phase 3: Block violations
-governance:
-  unplannedEvents: block
-  violatingEvents: block
+```
+Phase 1: report only
+  drop_unplanned_events: false, drop_unplanned_properties: false, drop_other_violations: false, propagate_violations: true
+Phase 2: drop unplanned events
+  drop_unplanned_events: true,  drop_unplanned_properties: false, drop_other_violations: false, propagate_violations: true
+Phase 3: drop every violation
+  drop_unplanned_events: true,  drop_unplanned_properties: true,  drop_other_violations: true,  propagate_violations: true
 ```

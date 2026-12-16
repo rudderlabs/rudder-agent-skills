@@ -113,7 +113,7 @@ Use this to frame the upgrade conversation with customers.
 
 **Today:** Errors surface at runtime when the audience query fails.
 
-**Upgrade:** `rudder-cli validate` catches errors before deploy: missing columns, invalid joins, type mismatches.
+**Upgrade:** `rudder-cli validate` catches spec errors offline, such as a missing primary key or a bad cardinality. `rudder-cli data-graphs validate` checks the tables, columns and join keys against the warehouse before deploy.
 
 **Example pitch:** "Catch mistakes in CI, not in production."
 
