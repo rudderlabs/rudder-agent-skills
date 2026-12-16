@@ -6,24 +6,25 @@ This guide covers installing RudderStack agent skills for various coding agents.
 
 ### Rudder CLI
 
-Install the Rudder CLI from the [rudder-iac repository](https://github.com/rudderlabs/rudder-iac):
+Install `rudder-cli` from the [rudder-iac releases](https://github.com/rudderlabs/rudder-iac/releases). On macOS and Linux, the install script attached to the latest release picks the archive for your OS and CPU, checks it against the release's checksums file, and puts `rudder-cli` in `~/.local/bin` without `sudo`:
 
 ```bash
-# macOS (Homebrew)
-brew tap rudderlabs/rudder-iac
-brew install rudder-cli
-
-# Or download from releases
-# https://github.com/rudderlabs/rudder-iac/releases
+d=$(mktemp -d) && curl -fsSL https://github.com/rudderlabs/rudder-iac/releases/latest/download/install.sh -o "$d/install.sh" && sh "$d/install.sh"
 ```
+
+If the download fails with `The requested URL returned error: 404`, a release came out in the last few minutes and its files are still uploading. Wait a minute and run the command again. From 0.29.0 on, each release carries its own copy of the script, which installs that release. To install 0.29.0, replace `latest/download` with `download/v0.29.0` in the URL.
+
+If `~/.local/bin` is not on your `PATH`, add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile and open a new terminal. On Windows, download the `.zip` for your CPU from the [latest release](https://github.com/rudderlabs/rudder-iac/releases/latest). No npm package or Homebrew tap ships rudder-cli; the npm package named `rudder-cli` belongs to someone else.
 
 ### RudderStack Authentication
 
-Get an access token from your RudderStack dashboard:
+Run `rudder-cli auth login`. It prints a confirmation code such as `K7QM-3XPD` and opens your browser. Sign in, pick a workspace, type the code and click Authorize. rudder-cli stores a personal access token for that workspace in your OS keychain. Your agent can run the command for you. The token never goes through the chat.
 
-1. Go to **Settings → Access Tokens**
-2. Create a new token with appropriate permissions
-3. Run `rudder-cli auth login` and enter your token
+`rudder-cli auth login --no-browser` prints the URL without opening a browser, and you open it on the same machine. A browser on another machine cannot finish the sign-in, so use a token over SSH or in a container. `rudder-cli auth logout` removes the token and tries to revoke it.
+
+Browser sign-in needs rudder-cli 2.0.0 or later. Older versions prompt for a token instead.
+
+For CI, or a host with no keychain or browser, create a token under **Settings → Access Tokens** with Read-Write access, then export it as `RUDDERSTACK_ACCESS_TOKEN`, or with rudder-cli 2.0.0 or later run `printf '%s' "$TOKEN" | rudder-cli auth login --with-token`. Take the token from a secret store, and never paste it into an agent chat.
 
 Verify authentication:
 
@@ -36,31 +37,6 @@ rudder-cli workspace info
 ### Option 1: Skills CLI (Recommended)
 
 The [Skills CLI](https://github.com/vercel-labs/skills) is the universal package manager for agent skills. It works with 40+ coding agents including Claude Code, Cursor, Cline, OpenCode, Codex, and more.
-
-#### Pre-release Installation
-
-Until this repository is published under `rudderlabs/rudder-agent-skills`, clone and install from local:
-
-```bash
-# Clone the repository
-git clone https://github.com/rudderlabs/rudder-agent-skills.git ~/rudder-agent-skills
-
-# Install skills from local clone
-npx skills add ~/rudder-agent-skills --list              # List available skills
-npx skills add ~/rudder-agent-skills                     # Interactive install
-npx skills add ~/rudder-agent-skills -g --all            # Install all globally
-```
-
-To update:
-
-```bash
-cd ~/rudder-agent-skills && git pull
-npx skills update
-```
-
-#### After Release
-
-Once published to GitHub:
 
 ```bash
 # List available skills
@@ -107,26 +83,6 @@ npx skills list
 ### Option 2: Claude Code Plugin System
 
 For Claude Code specifically, you can use the native plugin system.
-
-#### Pre-release / Manual Installation
-
-```bash
-# Clone to the marketplaces directory (directory name must be "rudder-agent-skills")
-git clone https://github.com/rudderlabs/rudder-agent-skills.git \
-  ~/.claude/plugins/marketplaces/rudder-agent-skills
-
-# Then in Claude Code, install the plugins:
-/plugin install rudder-core@rudder-agent-skills
-/plugin install rudder-cli@rudder-agent-skills
-```
-
-To update:
-
-```bash
-cd ~/.claude/plugins/marketplaces/rudder-agent-skills && git pull
-```
-
-#### After Release
 
 ```bash
 # Add marketplace and install plugins
@@ -231,13 +187,27 @@ Skills can be installed to any of these agents via the Skills CLI:
 | Agent | `--agent` flag | Project Path | Global Path |
 |-------|----------------|--------------|-------------|
 | Claude Code | `claude-code` | `.claude/skills/` | `~/.claude/skills/` |
-| Cursor | `cursor` | `.agents/skills/` | `~/.cursor/skills/` |
+| Cursor | `cursor` | `.agents/skills/` | `~/.agents/skills/` |
 | Cline | `cline` | `.agents/skills/` | `~/.agents/skills/` |
 | OpenCode | `opencode` | `.agents/skills/` | `~/.config/opencode/skills/` |
-| Codex | `codex` | `.agents/skills/` | `~/.codex/skills/` |
+| Codex | `codex` | `.agents/skills/` | `~/.agents/skills/` |
 | Windsurf | `windsurf` | `.windsurf/skills/` | `~/.codeium/windsurf/skills/` |
 
 See the [Skills CLI documentation](https://github.com/vercel-labs/skills#supported-agents) for the full list of 40+ supported agents.
+
+### Codex CLI and access tokens
+
+This section applies when you use `RUDDERSTACK_ACCESS_TOKEN`. A browser sign-in with `rudder-cli auth login` stores the token in the keychain and needs no environment override.
+
+`rudder-cli` reads `RUDDERSTACK_ACCESS_TOKEN`, not `RUDDER_ACCESS_TOKEN`. Export it in the terminal that starts Codex, then ask Codex to run `test -n "$RUDDERSTACK_ACCESS_TOKEN"` without printing the value. If the check succeeds, no environment override is needed. If it fails while the variable is set in that terminal, start Codex with a fresh process and shell environment inheritance:
+
+```bash
+codex --no-daemon -c shell_environment_policy.inherit=all
+```
+
+After installing the plugin or signing in to MCP, resume from the same terminal with `codex --no-daemon -c shell_environment_policy.inherit=all resume --last`. Run the check once after resuming. If it still fails, do not repeat the restart: `inherit=all` does not override `shell_environment_policy.exclude` or `include_only`. Inspect those filters in `~/.codex/config.toml`, the project's `.codex/config.toml` and any managed policy, then make only an approved adjustment that allows `RUDDERSTACK_ACCESS_TOKEN`. If the filter cannot be changed, run `rudder-cli auth login` in your terminal and confirm `rudder-cli workspace info --json` reaches the intended workspace. A saved CLI login also works without the environment override. Never put the token value on a command line, in Codex config or in chat. `inherit=all` passes every environment variable to Codex shell commands, so use it only when the token check needs it.
+
+If `rudder-cli --version` fails because it cannot open `~/.rudder/cli.log`, the Codex sandbox has denied the CLI's home log write. Restart with `codex --no-daemon --add-dir "$HOME/.rudder" resume --last`, adding `-c shell_environment_policy.inherit=all` before `resume --last` only if the token check also failed. This grants the CLI write access to its log and saved login directory. Do not copy CLI credentials into the project or ask the agent to read that directory.
 
 ## Optional: Claude Code Settings
 
@@ -270,12 +240,12 @@ This pre-approves common Rudder CLI commands. Note: Do not commit `settings.loca
 
 1. Ensure Rudder CLI is installed: `which rudder-cli`
 2. Check your PATH includes the CLI location
-3. Try the full path: `/usr/local/bin/rudder-cli`
+3. Try the full path: `~/.local/bin/rudder-cli`, where the install above puts it
 
 ### Authentication errors
 
 ```bash
-# Re-authenticate
+# Sign in again through the browser
 rudder-cli auth login
 
 # Verify

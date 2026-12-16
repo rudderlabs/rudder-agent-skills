@@ -234,6 +234,10 @@ Two related gaps to know about:
   shows the user an error, or a blocked SDK will make a successful action report as a
   failure. Analytics must never change behaviour.
 
+## Check the payload locally
+
+After the build, fire each changed event from the app and confirm the payload locally with `rudder-cli sources listen` (the `rudder-cli-sources-listen` skill). Set the SDK's `dataPlaneUrl` and `controlPlaneUrl` to the listener `url`. A clean compile proves the types; the capture proves what the app sends.
+
 ## Provenance: the client is a build artifact of someone else's repo
 
 Types come from specs on disk, so a stale or wrong-branch catalog checkout silently

@@ -9,79 +9,74 @@ Detailed error codes, causes, and fixes for instrumentation debugging.
 **Cause:** Schema changes not regenerated.
 
 ```bash
-# 1. Regenerate from the specs on disk. No apply, no workspace, no auth --
-#    applying is a merge-time concern, not part of the loop.
-rudder-cli typer generate --local --location ./ \
-    --platform typescript --output ./src/analytics/generated
+# 1. Validate the specs (offline)
+rudder-cli validate -l ./
 
-# 2. Check for changes
-git diff src/analytics/generated/
+# 2. Regenerate the code from the local specs. No apply, login or network needed.
+rudder-cli typer generate --local --location ./ --platform <go|kotlin|swift|typescript> --output generated/
+
+# 3. Check for changes
+git diff generated/
 ```
 
-`--platform` is required, and `--local` needs rudder-cli >= 0.25.0 (two feature flags
-on 0.24.0 and earlier). See the `rudder-typer-workflow` skill.
+`--platform` is required. With several tracking plans in the project, add `--tracking-plan-id <plan id>`. To generate from the plan applied in the workspace, drop `--local` and pass `--tracking-plan-id`, after `apply` has run. Add `--strict` to fail without writing files when an event cannot be generated.
 
-**Cause:** Type mismatch between schema and usage.
-
-```kotlin
-// Error: Type mismatch
-analytics.productViewed(
-    product = ProductType(
-        productPrice = "89.99"  // String, but schema says number!
-    )
-)
-```
+**Cause:** Type mismatch between schema and usage. The call passes a string where the schema says number. The compiler reports the mismatch on the generated method.
 
 Fix: Update schema or fix code:
 ```yaml
 # If price should be string
-spec:
-  name: "product_price"
-  type: "string"
+- id: product_price
+  name: product_price
+  type: string
 
 # If price should be number (preferred)
-spec:
-  name: "product_price"
-  type: "number"
+- id: product_price
+  name: product_price
+  type: number
 ```
 
 ### Missing Properties in Generated Code
 
-**Cause:** Property not added to event rules.
+**Cause:** Property not added to the tracking plan rule for the event.
 
 ```yaml
-# Property exists but not in event
-spec:
-  name: "Product Viewed"
-  rules:
-    - property: "urn:rudder:property/product_id"
-    # Missing: product_category won't appear in generated code
+# Property exists but not in the rule
+rules:
+  - id: product_viewed_rule
+    type: event_rule
+    event: "#event:product_viewed"
+    properties:
+      - property: "#property:product_id"
+      # Missing: product_category won't appear in generated code
 ```
 
-Fix: Add to event rules:
+Fix: Add to the rule:
 ```yaml
-rules:
-  - property: "urn:rudder:property/product_id"
-  - property: "urn:rudder:property/product_category"  # Add it
+properties:
+  - property: "#property:product_id"
+  - property: "#property:product_category"  # Add it
 ```
 
 ### Custom Types Not in Generated Code
 
-**Cause:** Custom type not referenced by any event.
+**Cause:** Custom type not used by any property that a rule references.
 
 ```bash
 # Check if custom type is used
-grep -r "urn:rudder:custom-type/product-type" data-catalog/events/
+grep -rn "#custom-type:product_type" .
 ```
 
-Fix: Add to event rules:
+Fix: Give a property the custom type, and add the property to a rule:
 ```yaml
-rules:
-  - property: "urn:rudder:property/product"
-    customType: "urn:rudder:custom-type/product-type"  # Reference it
+- id: product
+  name: product
+  type: "#custom-type:product_type"   # Reference it
 ```
 
 ## Live Event Debugging
+
+Reproduce with `rudder-cli sources listen` (the `rudder-cli-sources-listen` skill) before checking a workspace. The checks below apply to the captured `properties`.
 
 Events failing validation at runtime:
 
@@ -110,9 +105,9 @@ Event names are **case-sensitive**:
 }
 ```
 
-Debug: Check event rules for required properties:
+Debug: Check the tracking plan rule for the required properties:
 ```bash
-grep -A 20 "name: \"Order Completed\"" data-catalog/events/
+grep -n -A 20 "event: \"#event:order_completed\"" tracking-plans/
 ```
 
 ### Check Property Types
@@ -131,27 +126,31 @@ grep -A 20 "name: \"Order Completed\"" data-catalog/events/
 Ensure source is connected to the correct tracking plan:
 1. Check source configuration in RudderStack UI
 2. Verify tracking plan includes the event
-3. Check governance settings (block vs. forward vs. log)
+3. Check the governance settings on the source spec (`governance.validations.config`): `drop_unplanned_events`, `drop_unplanned_properties`, `drop_other_violations` and `propagate_violations`
 
 ## Config Options by Type
 
 | Type | Valid Config |
 |------|--------------|
-| `string` | minLength, maxLength, pattern, format, enum |
-| `number` | minimum, maximum, exclusiveMinimum, exclusiveMaximum |
-| `integer` | minimum, maximum, exclusiveMinimum, exclusiveMaximum |
-| `array` | items, minItems, maxItems |
-| `object` | properties (with required flags) |
+| `string` | min_length, max_length, pattern, format, enum |
+| `number` | minimum, maximum, exclusive_minimum, exclusive_maximum, multiple_of |
+| `integer` | minimum, maximum, exclusive_minimum, exclusive_maximum, multiple_of |
+| `array` | min_items, max_items, unique_items (the item type is `item_type` or `item_types` on the property) |
+| `object` | additional_properties (the property list is `properties` on the custom type) |
 | `boolean` | (none) |
+
+A key that does not fit the type fails validation with `'<key>' is not applicable for type(s)`.
 
 ## Quick Reference: Error → Fix
 
 | Error | Likely Cause | Quick Fix |
 |-------|--------------|-----------|
-| `not found` | Typo in URN | Check spelling, use grep to find |
-| `duplicate` | Same name twice | Remove duplicate file |
-| `invalid config` | Wrong config for type | Match config to type |
-| `circular reference` | Types reference each other | Restructure to avoid loops |
-| `syntax error` | Bad YAML | Check indentation, use YAML linter |
-| `unexpected deletion` | Missing file | Restore from git or re-import |
-| `no changes` | Files not saved | Save files, check directory |
+| `looking up ... failed`, `not found in resource graph` | Typo in a reference id | Check spelling, grep for the `id:` |
+| `duplicate name`, `duplicate URN` | Same name or id twice | Remove or rename one |
+| `is not applicable for type(s)` | Wrong config for the property type | Match config to type, use snake_case keys |
+| `cycle detected in resource graph` | Types reference each other | Restructure to avoid loops |
+| `failed to parse spec` | Bad YAML | Check indentation, use YAML linter |
+| Unexpected `Removed resources` | Missing file | Restore from git |
+| `No changes to apply` | Files not saved | Save files, check directory |
+
+`rudder-cli` exits 0 on success, 1 on an unclassified failure, 2 when validation fails, 3 when not authenticated or without permission, and 4 when the API rejects the request or is unreachable.

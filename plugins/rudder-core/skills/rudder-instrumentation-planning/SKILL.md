@@ -8,6 +8,8 @@ allowed-tools: "Bash(rudder-cli *), Read, Write, Edit"
 
 This skill guides you through designing an **instrumentation strategy** - the systematic approach to deciding what events and properties to track in your application.
 
+LLM chat, AI agents and MCP servers have a standard event set; for those surfaces use `rudder-ai-events-setup` instead of designing custom events.
+
 ## Why Planning Matters
 
 Poor instrumentation leads to:
@@ -187,163 +189,191 @@ These become **Custom Types**.
 
 ## Phase 3: Build the Data Catalog
 
+Every file uses `version: rudder/v1`, a plural `kind` (`properties`, `events`, `categories`, `custom-types`, `tracking-plan`) and a list of items that each have an `id`. Resources reference each other as `#<kind>:<id>`. Config keys are snake_case. See `rudder-data-catalog` for the full syntax.
+
 ### Order of Creation
 
 ```
-1. Custom Types    ← Reusable validation patterns
-2. Properties      ← The vocabulary
+1. Properties      ← The vocabulary
+2. Custom Types    ← Reusable validation patterns
 3. Categories      ← Organization
-4. Events          ← The actions (reference properties)
+4. Events          ← The actions (name and event type)
+5. Tracking plans  ← Which properties each event carries, per source (Phase 4)
 ```
+
+An event does not list properties. The tracking plan rule does.
 
 ### Real-World Example: E-Commerce Store
-
-**Custom Types:**
-
-```yaml
-# 1. ProductType - used by multiple events
-version: "rudder/v1"
-kind: "custom-type"
-metadata:
-  name: "custom-types"
-spec:
-  name: "ProductType"
-  type: "object"
-  description: "Consolidated product information"
-  config:
-    properties:
-      - property: "urn:rudder:property/product_id"
-        required: true
-      - property: "urn:rudder:property/product_name"
-        required: true
-      - property: "urn:rudder:property/product_price"
-        required: true
-      - property: "urn:rudder:property/product_category"
-        required: true
----
-# 2. AddressType - used for shipping and billing
-version: "rudder/v1"
-kind: "custom-type"
-metadata:
-  name: "custom-types"
-spec:
-  name: "AddressType"
-  type: "object"
-  description: "US mailing address"
-  config:
-    properties:
-      - property: "urn:rudder:property/street"
-        required: true
-      - property: "urn:rudder:property/city"
-        required: true
-      - property: "urn:rudder:property/state"
-        required: true
-      - property: "urn:rudder:property/zipcode"
-        required: true
-```
 
 **Properties:**
 
 ```yaml
-# Product properties
-version: "rudder/v1"
-kind: "property"
+# properties/ecommerce-properties.yaml
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: ecommerce-properties
 spec:
-  name: "product_id"
-  type: "string"
-  description: "Unique product identifier"
-  config:
-    minLength: 1
-    maxLength: 128
----
-version: "rudder/v1"
-kind: "property"
-metadata:
-  name: "properties"
-spec:
-  name: "product_category"
-  type: "string"
-  description: "Product category"
-  config:
-    enum:
-      - "Footwear"
-      - "Clothing"
-      - "Accessories"
-      - "Electronics"
----
-# Address properties with validation
-version: "rudder/v1"
-kind: "property"
-metadata:
-  name: "properties"
-spec:
-  name: "zipcode"
-  type: "string"
-  description: "US ZIP code"
-  config:
-    pattern: "^[0-9]{5}(-[0-9]{4})?$"
+  properties:
+    # Product
+    - id: product_id
+      name: product_id
+      type: string
+      description: Unique product identifier
+      config:
+        min_length: 1
+        max_length: 128
+    - id: product_name
+      name: product_name
+      type: string
+    - id: product_price
+      name: product_price
+      type: number
+    - id: product_category
+      name: product_category
+      type: string
+      description: Product category
+      config:
+        enum:
+          - Footwear
+          - Clothing
+          - Accessories
+          - Electronics
+    - id: product
+      name: product
+      type: "#custom-type:product_type"
+    - id: products
+      name: products
+      type: array
+      item_type: "#custom-type:product_type"
+    - id: quantity
+      name: quantity
+      type: integer
+    - id: cart_total
+      name: cart_total
+      type: number
+    # Address, with validation
+    - id: street
+      name: street
+      type: string
+    - id: city
+      name: city
+      type: string
+    - id: state
+      name: state
+      type: string
+    - id: zipcode
+      name: zipcode
+      type: string
+      description: US ZIP code
+      config:
+        pattern: "^[0-9]{5}(-[0-9]{4})?$"
+    - id: shipping_address
+      name: shipping_address
+      type: "#custom-type:address_type"
+    - id: billing_address
+      name: billing_address
+      type: "#custom-type:address_type"
+    # Order and page context
+    - id: order_id
+      name: order_id
+      type: string
+    - id: order_total
+      name: order_total
+      type: number
+    - id: customer_email
+      name: customer_email
+      type: string
+    - id: page_url
+      name: page_url
+      type: string
+    - id: referrer_url
+      name: referrer_url
+      type: string
 ```
 
-**Events:**
+**Custom Types:**
 
 ```yaml
-# The e-commerce funnel
-version: "rudder/v1"
-kind: "event"
+# custom-types/ecommerce-types.yaml
+version: rudder/v1
+kind: custom-types
 metadata:
-  name: "events"
+  name: ecommerce-types
 spec:
-  name: "Product Viewed"
-  description: "User viewed a product detail page"
-  category: "urn:rudder:category/ecommerce"
-  rules:
-    - property: "urn:rudder:property/product"
-      required: true
-      customType: "urn:rudder:custom-type/product-type"
-    - property: "urn:rudder:property/page_url"
-    - property: "urn:rudder:property/referrer_url"
----
-version: "rudder/v1"
-kind: "event"
+  types:
+    # 1. ProductType - used by multiple events
+    - id: product_type
+      name: ProductType
+      type: object
+      description: Consolidated product information
+      properties:
+        - property: "#property:product_id"
+          required: true
+        - property: "#property:product_name"
+          required: true
+        - property: "#property:product_price"
+          required: true
+        - property: "#property:product_category"
+          required: true
+    # 2. AddressType - used for shipping and billing
+    - id: address_type
+      name: AddressType
+      type: object
+      description: US mailing address
+      properties:
+        - property: "#property:street"
+          required: true
+        - property: "#property:city"
+          required: true
+        - property: "#property:state"
+          required: true
+        - property: "#property:zipcode"
+          required: true
+```
+
+**Categories and events:**
+
+```yaml
+# categories/categories.yaml
+version: rudder/v1
+kind: categories
 metadata:
-  name: "events"
+  name: categories
 spec:
-  name: "Product Added to Cart"
-  description: "User added a product to their cart"
-  category: "urn:rudder:category/ecommerce"
-  rules:
-    - property: "urn:rudder:property/product"
-      required: true
-      customType: "urn:rudder:custom-type/product-type"
-    - property: "urn:rudder:property/quantity"
-      required: true
-    - property: "urn:rudder:property/cart_total"
----
-version: "rudder/v1"
-kind: "event"
+  categories:
+    - id: ecommerce
+      name: Ecommerce
+```
+
+```yaml
+# events/ecommerce.yaml: the e-commerce funnel
+version: rudder/v1
+kind: events
 metadata:
-  name: "events"
+  name: ecommerce-events
 spec:
-  name: "Order Completed"
-  description: "Customer completed a purchase"
-  category: "urn:rudder:category/ecommerce"
-  rules:
-    - property: "urn:rudder:property/order_id"
-      required: true
-    - property: "urn:rudder:property/order_total"
-      required: true
-    - property: "urn:rudder:property/customer_email"
-      required: true
-    - property: "urn:rudder:property/shipping_address"
-      required: true
-      customType: "urn:rudder:custom-type/address-type"
-    - property: "urn:rudder:property/billing_address"
-      required: true
-      customType: "urn:rudder:custom-type/address-type"
-    - property: "urn:rudder:property/products"
-      required: true
+  events:
+    - id: product_viewed
+      name: Product Viewed
+      event_type: track
+      description: User viewed a product detail page
+      category: "#category:ecommerce"
+    - id: product_added_to_cart
+      name: Product Added to Cart
+      event_type: track
+      description: User added a product to their cart
+      category: "#category:ecommerce"
+    - id: checkout_started
+      name: Checkout Started
+      event_type: track
+      description: User started the checkout
+      category: "#category:ecommerce"
+    - id: order_completed
+      name: Order Completed
+      event_type: track
+      description: Customer completed a purchase
+      category: "#category:ecommerce"
 ```
 
 ## Naming Conventions
@@ -388,8 +418,10 @@ spec:
 
 | Pattern | Example |
 |---------|---------|
-| kebab-case | ecommerce |
-| Lowercase | user-lifecycle |
+| Short Title Case name | Ecommerce |
+| Business area | User Lifecycle |
+
+The category `id` is a snake_case identifier, such as `user_lifecycle`. The name needs 3 to 65 characters.
 
 ## Common Event Patterns
 
@@ -397,40 +429,106 @@ See `references/event-patterns.md` for standard event taxonomy patterns (e-comme
 
 ## Phase 4: Assemble Tracking Plans
 
-Group events by source/application:
+Group events by source or application. Each rule lists the properties the event carries and which are required:
 
 ```yaml
-# Web App - full funnel
+# tracking-plans/web-app.yaml: full funnel
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: web-app
 spec:
-  name: "Web App Tracking Plan"
-  events:
-    - event: "urn:rudder:event/product-viewed"
-    - event: "urn:rudder:event/product-added-to-cart"
-    - event: "urn:rudder:event/checkout-started"
-    - event: "urn:rudder:event/order-completed"
+  id: web_app
+  display_name: Web App Tracking Plan
+  rules:
+    - id: web_product_viewed
+      type: event_rule
+      event: "#event:product_viewed"
+      properties:
+        - property: "#property:product"
+          required: true
+        - property: "#property:page_url"
+        - property: "#property:referrer_url"
+    - id: web_product_added_to_cart
+      type: event_rule
+      event: "#event:product_added_to_cart"
+      properties:
+        - property: "#property:product"
+          required: true
+        - property: "#property:quantity"
+          required: true
+        - property: "#property:cart_total"
+    - id: web_checkout_started
+      type: event_rule
+      event: "#event:checkout_started"
+      properties:
+        - property: "#property:cart_total"
+          required: true
+        - property: "#property:products"
+          required: true
+    - id: web_order_completed
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        - property: "#property:customer_email"
+          required: true
+        - property: "#property:shipping_address"
+          required: true
+        - property: "#property:billing_address"
+          required: true
+        - property: "#property:products"
+          required: true
+```
 
-# Mobile App - simplified
+```yaml
+# tracking-plans/mobile-app.yaml: simplified
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: mobile-app
 spec:
-  name: "Mobile App Tracking Plan"
-  events:
-    - event: "urn:rudder:event/product-viewed"
-    - event: "urn:rudder:event/order-completed"
+  id: mobile_app
+  display_name: Mobile App Tracking Plan
+  rules:
+    - id: mobile_product_viewed
+      type: event_rule
+      event: "#event:product_viewed"
+      properties:
+        - property: "#property:product"
+          required: true
+    - id: mobile_order_completed
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
 ```
 
 ## Phase 5: Integrate
 
 ### Validate and Apply
 
+`apply` asks for confirmation by default. In a non-interactive shell it prints the plan, applies nothing and exits 0. Run the dry run, show it to the user, then apply with `--confirm=false`.
+
 ```bash
-# Validate all definitions
+# Validate all definitions (offline, no login). Use the project root, because a
+# subfolder cannot resolve references to files outside it.
 rudder-cli validate -l ./
 
-# Preview changes
+# Preview changes (needs a login)
 rudder-cli apply --dry-run -l ./
 
-# Apply to workspace
-rudder-cli apply -l ./
+# Apply to workspace, after the user approves the dry run
+rudder-cli apply -l ./ --confirm=false
 ```
+
+Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 API rejected the request or was unreachable.
 
 ### Generate Type-Safe Code
 
@@ -445,7 +543,7 @@ rudder-cli typer generate \
     --output ./src/analytics/generated
 ```
 
-`--platform` is required (`typescript`, `kotlin`, `swift` or `go`). Requires rudder-cli
+`--platform` is required (`typescript`, `kotlin`, `swift` or `go`). With several tracking plans in the project, add `--tracking-plan-id <plan id>`. Requires rudder-cli
 >= 0.25.0, where `--local` went GA; on 0.24.0 and earlier it needs two feature flags.
 See the `rudder-typer-workflow` skill for those, the generated client's shape, and the
 provenance/CI discipline a committed client needs.

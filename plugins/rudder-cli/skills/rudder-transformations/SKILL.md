@@ -12,12 +12,12 @@ RudderStack transformations allow real-time event manipulation using JavaScript 
 
 ## Recommended Workflow
 
-Follow this loop for every change — authoring a new transformation or library, or editing existing code. Testing locally with fixtures is the key step that distinguishes transformations work from other CLI workflows.
+Follow this loop for every change: authoring a new transformation or library, or editing existing code. Testing with fixtures is the key step that distinguishes transformations work from other CLI workflows. `transformations test` runs in the RudderStack API, not on this machine.
 
 ```dot
 digraph transformations_workflow {
     rankdir=TB;
-    "rudder-cli workspace info" [shape=box];
+    "rudder-cli workspace info --json" [shape=box];
     "Authenticated?" [shape=diamond];
     "rudder-cli auth login" [shape=box];
     "Edit YAML / JS / fixtures" [shape=box];
@@ -30,12 +30,12 @@ digraph transformations_workflow {
     "rudder-cli apply --dry-run -l ./" [shape=box];
     "Diff matches intent?" [shape=diamond];
     "Adjust specs" [shape=box];
-    "rudder-cli apply -l ./" [shape=box];
+    "rudder-cli apply --confirm=false -l ./" [shape=box];
     "Done" [shape=doublecircle];
 
-    "rudder-cli workspace info" -> "Authenticated?";
+    "rudder-cli workspace info --json" -> "Authenticated?";
     "Authenticated?" -> "rudder-cli auth login" [label="no"];
-    "rudder-cli auth login" -> "rudder-cli workspace info";
+    "rudder-cli auth login" -> "rudder-cli workspace info --json";
     "Authenticated?" -> "Edit YAML / JS / fixtures" [label="yes"];
     "Edit YAML / JS / fixtures" -> "rudder-cli validate -l ./";
     "rudder-cli validate -l ./" -> "Validation errors?";
@@ -49,19 +49,21 @@ digraph transformations_workflow {
     "rudder-cli apply --dry-run -l ./" -> "Diff matches intent?";
     "Diff matches intent?" -> "Adjust specs" [label="no"];
     "Adjust specs" -> "rudder-cli validate -l ./";
-    "Diff matches intent?" -> "rudder-cli apply -l ./" [label="yes"];
-    "rudder-cli apply -l ./" -> "Done";
+    "Diff matches intent?" -> "rudder-cli apply --confirm=false -l ./" [label="yes"];
+    "rudder-cli apply --confirm=false -l ./" -> "Done";
 }
 ```
 
 **Steps:**
-1. **Verify auth** — `rudder-cli workspace info`; re-auth with `rudder-cli auth login` if needed.
-2. **Validate** — `rudder-cli validate -l ./` catches YAML schema errors, missing files, camelCase `import_name` violations.
-3. **Test locally** — `rudder-cli transformations test --all -l ./` runs each transformation against its `tests/input/*.json` fixtures and diffs against `tests/output/*.json`. Use `--modified` for faster iteration or pass a specific transformation id.
-4. **Dry run** — `rudder-cli apply --dry-run -l ./` shows the diff that would be applied. Check for unexpected deletions.
-5. **Apply** — `rudder-cli apply -l ./` publishes libraries and transformations atomically (correct order handled by the CLI).
+1. **Verify auth.** `rudder-cli workspace info --json`. If it fails, sign in as `rudder-cli-setup` says (`rudder-cli auth login`, with `RUDDERSTACK_ACCESS_TOKEN` as the fallback). Never ask the user to paste a token into the chat.
+2. **Validate.** `rudder-cli validate -l ./` catches YAML schema errors, missing files, camelCase `import_name` violations. It does not run the code, so it cannot catch a wrong entry point name.
+3. **Test.** `rudder-cli transformations test --all -l ./ -o test-results.json --force` runs each transformation in the RudderStack API against the fixtures in its `tests:` entry and diffs the result against the expected output. See "Running tests" below for what it changes in the workspace.
+4. **Dry run.** `rudder-cli apply --dry-run -l ./` shows the diff that would be applied. Check for unexpected deletions.
+5. **Apply.** `rudder-cli apply --confirm=false -l ./` publishes libraries and transformations atomically (correct order handled by the CLI). It applies with no prompt, so an agent runs it only after showing the user the dry run and getting an explicit yes. Without `--confirm=false`, a non-interactive run (agent, CI) auto-declines the confirmation prompt and applies nothing.
 
-For the broader validate → apply cycle that applies to all CLI-managed resources, see the `rudder-cli-workflow` skill. This skill specializes it with the local-test step.
+Run `validate` and `transformations test` with `-l` set to the folder that holds the specs. At the root of an application repository, `-l ./` also parses `.github/workflows/*.yml` and `node_modules/`, and fails with exit 2 on any YAML file that is not a spec.
+
+For the broader validate → apply cycle that applies to all CLI-managed resources, see the `rudder-cli-workflow` skill. This skill specializes it with the test step.
 
 ### Worked example
 
@@ -111,9 +113,9 @@ spec:
   # OR inline:
   # code: |
   #   export function transformEvent(event) { return event; }
-  tests:                            # Optional - local testing only
+  tests:                            # Optional - used by `transformations test`; apply sends it with the publish request
     - name: "basic-test"
-      input: "./tests/input"        # Directory with JSON events
+      input: "./tests/input"        # Directory with JSON events (relative to the YAML)
       output: "./tests/output"      # Directory with expected results
 ```
 
@@ -201,13 +203,20 @@ export function transformEvent(event, metadata) {
 | Command | Description |
 |---------|-------------|
 | `rudder-cli validate` | Validate YAML specs and code |
-| `rudder-cli plan` | Show planned changes |
-| `rudder-cli apply` | Apply changes to workspace |
-| `rudder-cli transformations test <id>` | Test single transformation |
+| `rudder-cli apply --dry-run` | Show planned changes |
+| `rudder-cli apply --confirm=false` | Apply changes to workspace without the interactive prompt |
+| `rudder-cli transformations test <id>` | Test one transformation or library (an id, `--all` or `--modified`, exactly one) |
 | `rudder-cli transformations test --all` | Test all transformations |
-| `rudder-cli transformations test --modified` | Test only modified |
-| `rudder-cli import` | Import existing from workspace |
-| `rudder-cli export` | Export to YAML files |
+| `rudder-cli transformations test --modified` | Test transformations that are new or changed against the workspace, and those that import a changed library |
+| `rudder-cli transformations test ... -o <file> --force --verbose` | Write results to `<file>`, overwrite it, and show diffs for failures |
+| `rudder-cli transformations show-default-events` | Print the built-in events used when a transformation has no fixtures |
+| `rudder-cli import workspace` | Import existing resources from the workspace (`rudder-cli import` alone only prints help) |
+
+When specs use `{{ .NAME }}` references, pass the same `--var-file` flags to `transformations test` that you pass to `validate` and `apply`. `transformations test` accepts `--var-file` from rudder-cli 0.28.0. It prints a diagnostic's source line after substitution too, secrets included, so run it through the same filter as the dry run. See Variables and secrets in `rudder-cli-workflow`.
+
+### Running tests
+
+`rudder-cli transformations test` is a remote test. It needs sign-in and network, stages new and changed transformations and libraries in the workspace as unpublished versions, writes `test-results.json` in the current directory, fails on a second run without `--force` (or `-o <file>`), and exits 1 when a test fails. Read `references/testing.md` before the first run.
 
 ## Workflow: Adding a New Library
 
@@ -232,7 +241,7 @@ export function transformEvent(event, metadata) {
 
 4. **Dry-run:** `rudder-cli apply --dry-run -l ./`
 
-5. **Apply:** `rudder-cli apply -l ./`
+5. **Apply:** `rudder-cli apply --confirm=false -l ./`, only after the user says yes to the dry run
 
 **See `rudder-cli-workflow` skill for detailed iteration workflow.**
 
@@ -358,23 +367,18 @@ Test files use JSON format:
 | Transformation spec | `transformations/*.yaml` | id, name, language, file/code |
 | Library spec | `transformations/*.yaml` | id, name, language, import_name, file/code |
 | JS code | `transformations/javascript/*.js` | `export function transformEvent` |
-| Python code | `transformations/python/*.py` | `def transform_event` |
+| Python code | `transformations/python/*.py` | `def transformEvent(event, metadata)` |
 | Test input | `tests/input/*.json` | Valid event JSON |
 | Test output | `tests/output/*.json` | Expected result JSON |
 
-## Publish Order
+## Publish order
 
-The CLI handles publish order automatically:
-1. Workspace credentials (secrets)
-2. Libraries (dependencies)
-3. Transformations (depend on libraries)
-
-All published atomically - no partial updates.
+The CLI creates and updates each library and transformation as an unpublished version, in dependency order, then publishes them all in one batch. Deletions run after the publish.
 
 ## Credential Security
 
 - **Never hardcode API keys in transformation code** - use workspace credentials/secrets instead
-- **Store workspace tokens in environment variables** - never commit `RUDDER_ACCESS_TOKEN` to git
+- **Keep workspace tokens out of files and chat** - browser sign-in keeps the token in the keychain; in CI rudder-cli reads `RUDDERSTACK_ACCESS_TOKEN`. Never commit it to git or ask the user to paste it into the chat
 - **Add `.env` to `.gitignore`** - if using dotenv files for local development
 - **Use CI/CD secrets** - for automated deployments, use repository secrets
 - **Reference secrets via workspace credentials** - transformation code can access configured secrets securely

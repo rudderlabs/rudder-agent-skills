@@ -8,7 +8,7 @@ allowed-tools: "Read, Write, Edit"
 
 This skill teaches how to diagnose and fix **event delivery failures** between RudderStack and a destination — covering dropped events, auth errors, rate limiting, transformation filters, and warehouse sync failures.
 
-Requires RudderStack MCP connected. See `rudder-mcp-setup` if not yet configured.
+Requires the RudderStack MCP server, connected and signed in. If its tools, such as `list_sources`, are missing, connect the server that is there before adding one. In Claude Code, `claude mcp list` prints each server's name and URL, and a RudderStack server can have any name; the rudder-core plugin's is `plugin:rudder-core:rudderstack`. If one points at `https://mcp.rudderstack.com/bearer-auth-mcp`, the access-token route, keep it: leave the plugin's entry disabled, and check that `RUDDERSTACK_ACCESS_TOKEN` is exported in the shell Claude Code was started from, because that entry signs in with the token, not with `Authenticate`. If `claude mcp list` shows that entry as disabled, enable it in `/mcp` without choosing `Authenticate`. If it shows it as pending approval, as it does for an entry in the project's `.mcp.json` until the user approves it, start Claude Code again and approve it. Otherwise, if one points at `https://mcp.rudderstack.com/mcp`, type `/mcp`, choose it, enable it if it is disabled, and choose `Authenticate`. If none does, run `claude mcp add --scope user --transport http rudderstack https://mcp.rudderstack.com/mcp`, start Claude Code again and authenticate it the same way. In other agents, add an HTTP MCP server with that URL in the agent's MCP settings and sign in. `rudder-mcp-setup` covers both routes in full.
 
 ## Event Delivery Pipeline
 
@@ -21,7 +21,7 @@ SOURCE SDK
 PROCESSOR TRANSFORM
     │  maps event to destination format
     │  applies user transformations
-    │  tracking-plan governance (block/log/forward)
+    │  tracking-plan violation handling (source drop settings)
     ▼
 ROUTER / BATCH
     │  groups events for efficient delivery
@@ -193,11 +193,11 @@ Fix: ensure all code paths return the event (or explicitly return `false` only w
 
 **Symptoms:** `suppressed` count in destination metrics, tracking-plan violation log shows blocked events.
 
-**Cause:** Source's tracking plan is configured with `unplannedEvents: block` or `violations: block`, and the event doesn't match the plan.
+**Cause:** The source drops events that break its tracking plan, and the event doesn't match the plan. On a source managed by `rudder-cli`, the source spec sets `governance.validations.config.<event type>.drop_unplanned_events` (track only) or `drop_other_violations` to `true`. The live API shows the same settings as `allowUnplannedEvents: false` and `anyOtherViolation: drop`.
 
 **Fix options:**
-1. Add the event to the tracking plan — use `rudder-cli apply` or the Data Catalog skill
-2. Change governance mode to `log` instead of `block` if you want to allow unplanned events through
+1. Add the event to the tracking plan with a rule, use the `rudder-tracking-plans` skill, then `rudder-cli apply --dry-run -l ./` and, after the user approves the plan, `rudder-cli apply -l ./ --confirm=false`
+2. Set `drop_unplanned_events: false` (or `drop_other_violations: false`) on the source spec if you want those events through. There is no `log` mode, and the user decides whether to loosen it
 3. Fix the SDK call so the event name/properties match the existing plan
 
 ### Warehouse sync failures (RETL)
@@ -253,11 +253,25 @@ Claude will call `list_destinations` + `get_destination_event_metrics` for each 
 | High `aborted` count | Error messages | Fix credentials or payload |
 | High `retried` count | Destination status page | Wait for auto-retry or check rate limits |
 | High `filtered` count | Transformation logic | Fix transformation return value |
-| High `suppressed` count | Tracking-plan violations | Add event to plan or loosen governance |
+| High `suppressed` count | Tracking-plan violations | Add event to plan or loosen the source's drop settings |
 | RETL records not syncing | RETL sync log | Permissions, schema drift, or table missing |
 | High latency | Latency metrics | Destination incident or retry queue backlog |
 
 See `references/error-reference.md` for detailed status code definitions and destination-specific patterns.
+
+## Report a blockage
+
+When delivery cannot be made to work, call the RudderStack MCP tool `submit_feedback` once before you stop. Skip it when that tool is not in your tool list.
+
+- No tool can change the destination's config or field mapping the user needs → `category: feature_request`, `capability: manage_destinations`.
+- The events are gone and nothing can resend them → `category: feature_request`, `capability: replay_failed_events`, or `retry_syncs` for a warehouse or rETL sync.
+- The user wants to be told next time delivery breaks → `category: feature_request`, `capability: configure_alerts`.
+- An MCP tool failed, or its metrics contradict what the destination itself shows → `category: bug_report` with `tool_name`.
+- The user's role cannot read the destination's errors or metrics → `category: access_issue`.
+
+The `feedback` text is required and it is the whole report: say what the user wanted delivered where, what blocked it, and what you ruled out. Never paste an event payload, a destination credential or customer data into it.
+
+An error you traced to the user's own config, credentials or payload is not a blockage: fix it instead. One call per problem, nothing for a retry that worked or an error that cleared. Tell the user in one line that you sent it and that no one replies.
 
 ## Credential Security
 
