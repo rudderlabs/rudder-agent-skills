@@ -38,16 +38,29 @@ Each entry in `fields` describes one key:
 - `enum`: offer these values as options. `openEnum` means a template or an `env.` value also passes; offer only
   the `enum` values, and accept only them.
 - `pattern` names an entry in `patterns`: a typed value must match its `regex` and must not match its `reject`.
-- `min` and `max` bound a string's or a list's length and a number's value.
+- `min` and `max` bound a string's or a list's length and a number's value. No definition in 2.1.0 uses `min`.
+- `unique` means no two items of the enclosing list may hold the same value, as with the `provider` of each
+  `consent_management` item.
+- `onlyForSourceTypes` lists the source tokens, as keyed in `connectionModes`, that the key is valid for. The key
+  is not meant for any other source.
 - `type`: write the value with it, and quote a string YAML would read as a number or a boolean.
 - `acceptsTemplate`: a `{{ path || fallback }}` template also passes; offer none.
+
+The output also has these top-level fields:
+
+- `apiType` is the name the RudderStack API uses for the type. Specs use `type`, not this.
+- `definitionVersion` is the definition the output describes, the latest unless `--definition-version` says
+  otherwise.
+- `secretKeys` lists the secret key paths, the same keys as the `secret: true` entries in `fields`.
+- `customValidators` names checks that live in the definition's code. Only the error a check raises says what it
+  needs, and a key's `checkedBy` says which checks cover it.
 
 The template leaves out the keys only a condition requires:
 
 - Add a key whose `requiredIf` conditions all hold, or none of whose `requiredUnless` conditions holds, judging a
   key the spec leaves out by its `default`.
 - Add a key whose `requiredWith` names a key the spec has.
-- Never add a key whose `excludedWith` or `excludedIf` applies.
+- Never add a key whose `excludedWith` applies. The code also reads `excludedIf`, but no definition in 2.1.0 uses it.
 - `requiredWhenParentPresent` and `defaultRequiresParent` apply once the parent block or list item is written.
 
 ## Source
@@ -140,11 +153,14 @@ A request bin, such as webhook.site, shows each request it receives. Its owner s
 NAME:
 ```
 
-- Until the user fills a line, validate and apply fail with `key "NAME" has a null or empty value`. The error
-  names only the first empty line, so ask the user to fill every line at once. Never write `NAME: ""`: it
-  validates clean and sends an empty secret, even though that error message suggests empty quotes.
+- Until the user fills a line, validate and apply fail with `key "NAME" has a null or empty value`, exit 1. The
+  error names only the first empty line, so ask the user to fill every line at once. Never write `NAME: ""`: on
+  an optional secret it validates clean and sends an empty secret, and on a required one validate fails with
+  `'<key>' is required`. The error message still suggests empty quotes.
 - Pass the file with `--var-file rudder/secrets.vars.yaml` on `validate` and `apply`; nothing else reads it. An
-  environment variable `RUDDER_<NAME>` overrides the line `NAME`.
+  environment variable `RUDDER_<NAME>` overrides the line `NAME`, and fills a variable with no line. It does not
+  rescue an empty `NAME:` line, because the file fails to parse before the override applies. `--var-file` can be
+  repeated; a later file wins.
 - The CLI reads the value from the var file, then pastes it into the spec's text before parsing it, inside the
   single quotes of the slot. So in the value the CLI reads, every `'` must be doubled.
 - The var file is YAML too, so write a one-line value in single quotes, `NAME: 'value'`, with each `'` of the

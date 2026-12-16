@@ -21,7 +21,7 @@ SOURCE SDK
 PROCESSOR TRANSFORM
     │  maps event to destination format
     │  applies user transformations
-    │  tracking-plan governance (block/log/forward)
+    │  tracking-plan violation handling (source drop settings)
     ▼
 ROUTER / BATCH
     │  groups events for efficient delivery
@@ -193,11 +193,11 @@ Fix: ensure all code paths return the event (or explicitly return `false` only w
 
 **Symptoms:** `suppressed` count in destination metrics, tracking-plan violation log shows blocked events.
 
-**Cause:** Source's tracking plan is configured with `unplannedEvents: block` or `violations: block`, and the event doesn't match the plan.
+**Cause:** The source drops events that break its tracking plan, and the event doesn't match the plan. On a source managed by `rudder-cli`, the source spec sets `governance.validations.config.<event type>.drop_unplanned_events` (track only) or `drop_other_violations` to `true`. The live API shows the same settings as `allowUnplannedEvents: false` and `anyOtherViolation: drop`.
 
 **Fix options:**
-1. Add the event to the tracking plan — use `rudder-cli apply` or the Data Catalog skill
-2. Change governance mode to `log` instead of `block` if you want to allow unplanned events through
+1. Add the event to the tracking plan with a rule, use the `rudder-tracking-plans` skill, then `rudder-cli apply --dry-run -l ./` and, after the user approves the plan, `rudder-cli apply -l ./ --confirm=false`
+2. Set `drop_unplanned_events: false` (or `drop_other_violations: false`) on the source spec if you want those events through. There is no `log` mode, and the user decides whether to loosen it
 3. Fix the SDK call so the event name/properties match the existing plan
 
 ### Warehouse sync failures (RETL)
@@ -253,7 +253,7 @@ Claude will call `list_destinations` + `get_destination_event_metrics` for each 
 | High `aborted` count | Error messages | Fix credentials or payload |
 | High `retried` count | Destination status page | Wait for auto-retry or check rate limits |
 | High `filtered` count | Transformation logic | Fix transformation return value |
-| High `suppressed` count | Tracking-plan violations | Add event to plan or loosen governance |
+| High `suppressed` count | Tracking-plan violations | Add event to plan or loosen the source's drop settings |
 | RETL records not syncing | RETL sync log | Permissions, schema drift, or table missing |
 | High latency | Latency metrics | Destination incident or retry queue backlog |
 

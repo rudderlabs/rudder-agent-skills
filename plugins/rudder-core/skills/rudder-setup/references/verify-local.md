@@ -1,7 +1,8 @@
 # Local verification
 
 `rudder-cli sources listen` is a capture server on your machine. It answers the SDK the way RudderStack
-ingestion does, needs no account and no write key, and sends nothing to the cloud. It prints each accepted
+ingestion does, needs no account and no write key, and sends no events to RudderStack. rudder-cli's own usage telemetry still
+sends one command event unless it is turned off (see `cli-notes.md`). It prints each accepted
 event on stdout as one JSON line, exactly as the SDK sent it, and each refused request on stderr as a
 `refused: STATUS METHOD ROUTE: REASON` line. It checks nothing itself.
 
@@ -32,7 +33,7 @@ values the next one needs. Write them into the next command where it shows `<D>`
 | 1 | The check failed: a planned event is missing, or a property has another type | Read the table and the diagnosis under it, fix the code, run another pass |
 | 2 | The checker could not run: `rudder/plan.events.json` is missing or malformed, or `<CHECK>` is wrong | Fix that and check again. It is not a failed check |
 | 3 | The listener is not running | Read the lines printed from its log and start again. If it was running at the end of the start call and gone by the next one, this agent stops background processes: use one call, or skip step 7 for a mobile app |
-| 4 | This rudder-cli has no `sources listen` | Tell the user, as below |
+| 4 | The start command's own guard: this rudder-cli has no `sources listen`. It is not rudder-cli's exit 4 | Tell the user, as below |
 | 5 | The app did not start, or the one-call recipe's port is taken | Read the lines printed from `<D>/app.log`, stop what holds the port or fix the start command, and run again. It is not a failed check |
 
 Only missing events and wrong types fail a check. Events outside the plan, refused requests and lines that are not
@@ -51,7 +52,7 @@ rudder-cli during the workflow.
 ### 1. Start the listener
 
 ```sh
-export RUDDERSTACK_CLI_EXPERIMENTAL=true RUDDERSTACK_X_SOURCES_LISTEN=true
+export RUDDERSTACK_CLI_EXPERIMENTAL=true RUDDERSTACK_X_SOURCES_LISTEN=true RUDDERSTACK_CLI_SKILL=rudder-setup
 rudder-cli sources listen --help >/dev/null 2>&1 || { rudder-cli --version; echo 'this rudder-cli has no sources listen'; exit 4; }
 d=$(mktemp -d)
 rudder-cli sources listen --port 0 --store >"$d/events" 2>"$d/log" &
@@ -146,7 +147,7 @@ cannot answer in its place. Give the call a timeout longer than the wait, for ex
 line with the app's own start command, pointed at `$url`, on `$port`.
 
 ```sh
-export RUDDERSTACK_CLI_EXPERIMENTAL=true RUDDERSTACK_X_SOURCES_LISTEN=true
+export RUDDERSTACK_CLI_EXPERIMENTAL=true RUDDERSTACK_X_SOURCES_LISTEN=true RUDDERSTACK_CLI_SKILL=rudder-setup
 check='<CHECK>'; port=5199; wait_s=300
 rudder-cli sources listen --help >/dev/null 2>&1 || { rudder-cli --version; echo 'this rudder-cli has no sources listen'; exit 4; }
 curl -s -o /dev/null --max-time 2 "http://localhost:$port"; [ $? -eq 7 ] || { echo "port $port is in use. Stop what holds it, or set port to a free one and tell the user"; exit 5; }

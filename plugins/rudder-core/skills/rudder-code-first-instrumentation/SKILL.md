@@ -143,20 +143,22 @@ enum BillingPlan {
 
 ```yaml
 # Tracking plan property
-version: "rudder/v1"
-kind: "property"
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: billing-properties
 spec:
-  name: "billing_plan"
-  type: "string"
-  description: "Organization billing plan"
-  config:
-    enum:
-      - "free"        # Exact match to BillingPlan.FREE
-      - "starter"     # Exact match to BillingPlan.STARTER
-      - "growth"      # Exact match to BillingPlan.GROWTH
-      - "enterprise"  # Exact match to BillingPlan.ENTERPRISE
+  properties:
+    - id: billing_plan
+      name: billing_plan
+      type: string
+      description: Organization billing plan
+      config:
+        enum:
+          - free        # Exact match to BillingPlan.FREE
+          - starter     # Exact match to BillingPlan.STARTER
+          - growth      # Exact match to BillingPlan.GROWTH
+          - enterprise  # Exact match to BillingPlan.ENTERPRISE
 ```
 
 ### String Union to Property
@@ -168,18 +170,20 @@ type TransformationLanguage = 'javascript' | 'python';
 
 ```yaml
 # Tracking plan property
-version: "rudder/v1"
-kind: "property"
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: transformation-properties
 spec:
-  name: "transformation_language"
-  type: "string"
-  description: "Programming language of transformation"
-  config:
-    enum:
-      - "javascript"
-      - "python"
+  properties:
+    - id: transformation_language
+      name: transformation_language
+      type: string
+      description: Programming language of transformation
+      config:
+        enum:
+          - javascript
+          - python
 ```
 
 ### Interface to Custom Type
@@ -195,26 +199,29 @@ interface Product {
 ```
 
 ```yaml
-# Tracking plan custom type
-version: "rudder/v1"
-kind: "custom-type"
+# Tracking plan custom type. The property list sits at the top of the type.
+version: rudder/v1
+kind: custom-types
 metadata:
-  name: "custom-types"
+  name: product-types
 spec:
-  name: "ProductType"
-  type: "object"
-  description: "Product information from catalog"
-  config:
-    properties:
-      - property: "urn:rudder:property/product_id"
-        required: true
-      - property: "urn:rudder:property/product_name"
-        required: true
-      - property: "urn:rudder:property/product_price"
-        required: true
-      - property: "urn:rudder:property/product_category"
-        required: true
+  types:
+    - id: product_type
+      name: ProductType
+      type: object
+      description: Product information from catalog
+      properties:
+        - property: "#property:product_id"
+          required: true
+        - property: "#property:product_name"
+          required: true
+        - property: "#property:product_price"
+          required: true
+        - property: "#property:product_category"
+          required: true
 ```
+
+The four properties it references (`product_id`, `product_name`, `product_price`, `product_category`) are `kind: properties` entries, as in the Enum to Property example.
 
 ### Critical: Use Exact Values
 
@@ -273,93 +280,123 @@ Create YAML definitions that reference the mapped types.
 1. Properties     ← From code enums/unions
 2. Custom Types   ← From code interfaces
 3. Categories     ← Group by feature
-4. Events         ← Reference properties and custom types
-5. Tracking Plan  ← Bundle for source
+4. Events         ← Name and event type
+5. Tracking Plan  ← Rules: which properties each event carries, and which are required
 ```
+
+An event does not list properties. The tracking plan rule does.
 
 ### Real Example: Transformations
 
 ```yaml
 # properties/transformation-properties.yaml
-version: "rudder/v1"
-kind: "property"
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: transformation-properties
 spec:
-  name: "transformation_id"
-  type: "string"
-  description: "Unique transformation identifier"
-  config:
-    minLength: 1
----
-version: "rudder/v1"
-kind: "property"
-metadata:
-  name: "properties"
-spec:
-  name: "transformation_language"
-  type: "string"
-  description: "Programming language"
-  config:
-    enum:
-      - "javascript"
-      - "python"
----
-# events/transformations.yaml
-version: "rudder/v1"
-kind: "event"
-metadata:
-  name: "events"
-spec:
-  name: "Transformation Created"
-  description: "User created a new transformation"
-  category: "urn:rudder:category/transformations"
-  rules:
-    - property: "urn:rudder:property/transformation_id"
-      required: true
-    - property: "urn:rudder:property/transformation_language"
-      required: true
-    - property: "urn:rudder:property/template_type"
+  properties:
+    - id: transformation_id
+      name: transformation_id
+      type: string
+      description: Unique transformation identifier
+      config:
+        min_length: 1
+    - id: transformation_language
+      name: transformation_language
+      type: string
+      description: Programming language
+      config:
+        enum:
+          - javascript
+          - python
+    - id: template_type
+      name: template_type
+      type: string
 ```
+
+```yaml
+# categories/categories.yaml
+version: rudder/v1
+kind: categories
+metadata:
+  name: categories
+spec:
+  categories:
+    - id: transformations
+      name: Transformations
+```
+
+```yaml
+# events/transformations.yaml
+version: rudder/v1
+kind: events
+metadata:
+  name: transformation-events
+spec:
+  events:
+    - id: transformation_created
+      name: Transformation Created
+      event_type: track
+      description: User created a new transformation
+      category: "#category:transformations"
+```
+
+```yaml
+# tracking-plans/app.yaml
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: app
+spec:
+  id: app
+  display_name: App Tracking Plan
+  rules:
+    - id: transformation_created_rule
+      type: event_rule
+      event: "#event:transformation_created"
+      properties:
+        - property: "#property:transformation_id"
+          required: true
+        - property: "#property:transformation_language"
+          required: true
+        - property: "#property:template_type"
+```
+
+Run `rudder-cli validate -l ./` on the project root. A subfolder cannot resolve references to files outside it. Validate is offline and needs no login. Exit code 2 means the specs are invalid.
 
 ## Phase 5: Verify Type Alignment
 
-Use TypeScript compilation to verify tracking plan aligns with code.
+Use the generated client to verify that the tracking plan aligns with the code.
 
 ### Generate Types from Tracking Plan
 
-If using RudderTyper (Swift/Kotlin), it generates type-safe code. For TypeScript, manually create matching types:
+RudderTyper generates a typed client for Go, Kotlin, Swift and TypeScript. `--local` reads the YAML on disk, so no workspace, apply, login or network is needed:
 
-```typescript
-// analytics/types.ts (derived from tracking plan)
-export type BillingPlan = 'free' | 'starter' | 'growth' | 'enterprise';
-export type TransformationLanguage = 'javascript' | 'python';
-export type ConditionGroupType = 'and' | 'or' | 'audience';
-
-export interface TransformationCreatedEvent {
-  transformation_id: string;
-  transformation_language: TransformationLanguage;
-  template_type?: string;
-}
+```bash
+rudder-cli typer generate --local --location ./ --platform typescript --output ./src/analytics
 ```
+
+`--platform` is required. With several tracking plans in the project, add `--tracking-plan-id <plan id>`. See the `rudder-typer-workflow` skill for the options and the generated names. Read the generated file for the exact type names, because they come from the property and custom type names.
 
 ### Verify Alignment
 
+Assign the code enum to the generated type of the same property. Replace `GeneratedBillingPlan` with the name in the generated file:
+
 ```typescript
-// This should compile without errors
-import { BillingPlan } from './analytics/types';
+import { GeneratedBillingPlan } from './analytics/RudderTyper';
 import { BillingPlan as CodeBillingPlan } from './types/workspace';
 
-// Type assertion - compiler validates they're compatible
-const plan: BillingPlan = CodeBillingPlan.GROWTH;
+// The compiler checks that the code enum is assignable to the plan's values
+const plan: GeneratedBillingPlan = CodeBillingPlan.GROWTH;
 ```
 
 ### Compiler Catches Mismatches
 
 ```typescript
-// If tracking plan has 'growth' but code has 'GROWTH'
-const plan: BillingPlan = CodeBillingPlan.GROWTH;
-// ❌ Type '"GROWTH"' is not assignable to type 'BillingPlan'
+// If the tracking plan has 'growth' but the code value is 'GROWTH'
+const plan: GeneratedBillingPlan = CodeBillingPlan.GROWTH;
+// error: Type '"GROWTH"' is not assignable to type 'GeneratedBillingPlan'
 ```
 
 > "TypeScript for LLMs is the greatest teacher. It puts it in guardrails."
@@ -376,15 +413,20 @@ Before any workspace apply, capture each new or changed event on your machine wi
 
 ### Dev Workspace Testing
 
+`apply` asks for confirmation by default. In a non-interactive shell it prints the plan, applies nothing and exits 0. Preview first, show the plan to the user, then apply with `--confirm=false`:
+
 ```bash
-# Apply to dev workspace first. apply writes to the workspace of the
-# CLI's token, so check that workspaceID is the dev workspace
+# apply writes to the workspace of the CLI's token, so check that workspaceID
+# is the dev workspace
 rudder-cli workspace info --json
-rudder-cli apply -l ./
+rudder-cli apply --dry-run -l ./
+rudder-cli apply -l ./ --confirm=false   # after the user approves the plan
 
 # Trigger events in dev
 # Verify via MCP or live events
 ```
+
+Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 API rejected the request or was unreachable.
 
 ### MCP Verification
 
@@ -393,9 +435,8 @@ rudder-cli apply -l ./
 Use tool: get_live_events
 Filter by source, verify event payload
 
-# Query warehouse
-Use tool: sql_agent_query
-Query: SELECT * FROM transformations WHERE event = 'Transformation Created' LIMIT 10
+# Check violations of the tracking plan
+Use tool: get_source_tracking_plan_event_violations
 ```
 
 ### Apply to Production
@@ -405,7 +446,8 @@ Query: SELECT * FROM transformations WHERE event = 'Transformation Created' LIMI
 # "rudder-cli sign-in" bullet in the rudder-setup skill says, and pick prod
 # Check that workspaceID is prod, then apply
 rudder-cli workspace info --json
-rudder-cli apply -l ./
+rudder-cli apply --dry-run -l ./
+rudder-cli apply -l ./ --confirm=false   # after the user approves the plan
 ```
 
 ---
