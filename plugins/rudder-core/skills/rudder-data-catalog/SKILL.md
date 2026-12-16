@@ -467,7 +467,7 @@ For the full code-first workflow, see `rudder-code-first-instrumentation` skill.
 
 ## Validation Commands
 
-Put each kind in its own file. In one test with 2.1.0, a tracking plan rule that referenced a non-track event defined in a second `---` document of the same file failed with `looking up event: <id> failed`, and the same specs in separate files passed.
+Put each kind in its own file. Documents in one file (separated by `---`) resolve in file order in 2.1.0. A tracking plan rule that references an event defined in a later document of the same file fails with `looking up event: <id> failed`. Define the event first, or use separate files, where order does not matter (DEX-1319).
 
 ```bash
 # Validate all resources. Run it on the project root, not a subfolder.
