@@ -217,75 +217,151 @@ Convert approved designs to tracking plan YAML.
 ### Order of Creation
 
 ```
-1. Custom Types    ← Reusable patterns identified in Phase 4
-2. Properties      ← Individual property definitions
+1. Properties      ← Individual property definitions
+2. Custom Types    ← Reusable patterns identified in Phase 4
 3. Categories      ← Organize events by feature/domain
-4. Events          ← Reference properties and custom types
-5. Tracking Plan   ← Bundle events for the source
+4. Events          ← Name and event type
+5. Tracking Plan   ← Rules: the properties each event carries, and which are required
 ```
 
-### Example: Custom Type
+Properties and custom types can reference each other, because a property can have a custom type as its type and a custom type lists properties. The CLI resolves the references in any file order. An event does not list properties. The tracking plan rule does.
+
+### Example: Properties and custom type
 
 ```yaml
-version: "rudder/v1"
-kind: "custom-type"
+# properties/audience-properties.yaml
+version: rudder/v1
+kind: properties
 metadata:
-  name: "custom-types"
+  name: audience-properties
 spec:
-  name: "AudienceType"
-  type: "object"
-  description: "Core audience information"
-  config:
-    properties:
-      - property: "urn:rudder:property/audience_id"
-        required: true
-      - property: "urn:rudder:property/audience_name"
-        required: true
-      - property: "urn:rudder:property/audience_type"
-        required: true
+  properties:
+    - id: audience_id
+      name: audience_id
+      type: string
+    - id: audience_name
+      name: audience_name
+      type: string
+    - id: audience_type
+      name: audience_type
+      type: string
+    - id: audience
+      name: audience
+      type: "#custom-type:audience_type"
+    - id: condition_count
+      name: condition_count
+      type: integer
+    - id: template_used
+      name: template_used
+      type: string
+    - id: creation_method
+      name: creation_method
+      type: string
+      config:
+        enum:
+          - wizard
+          - manual
 ```
 
-### Example: Event
+```yaml
+# custom-types/audience-types.yaml
+version: rudder/v1
+kind: custom-types
+metadata:
+  name: audience-types
+spec:
+  types:
+    - id: audience_type
+      name: AudienceType
+      type: object
+      description: Core audience information
+      properties:
+        - property: "#property:audience_id"
+          required: true
+        - property: "#property:audience_name"
+          required: true
+        - property: "#property:audience_type"
+          required: true
+```
+
+The property `audience_type` and the custom type `audience_type` share an id. That is allowed, because references carry the kind (`#property:` and `#custom-type:`).
+
+### Example: Category, event and tracking plan
 
 ```yaml
-version: "rudder/v1"
-kind: "event"
+# categories/categories.yaml
+version: rudder/v1
+kind: categories
 metadata:
-  name: "events"
+  name: categories
 spec:
-  name: "Audience Created"
-  description: "User successfully created a new audience"
-  category: "urn:rudder:category/audiences"
+  categories:
+    - id: audiences
+      name: Audiences
+```
+
+```yaml
+# events/audiences.yaml
+version: rudder/v1
+kind: events
+metadata:
+  name: audience-events
+spec:
+  events:
+    - id: audience_created
+      name: Audience Created
+      event_type: track
+      description: User successfully created a new audience
+      category: "#category:audiences"
+```
+
+```yaml
+# tracking-plans/app.yaml
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: app
+spec:
+  id: app
+  display_name: App Tracking Plan
   rules:
-    - property: "urn:rudder:property/audience"
-      required: true
-      customType: "urn:rudder:custom-type/audience-type"
-    - property: "urn:rudder:property/condition_count"
-      required: true
-    - property: "urn:rudder:property/template_used"
-    - property: "urn:rudder:property/creation_method"
+    - id: audience_created_rule
+      type: event_rule
+      event: "#event:audience_created"
+      properties:
+        - property: "#property:audience"
+          required: true
+        - property: "#property:condition_count"
+          required: true
+        - property: "#property:template_used"
+        - property: "#property:creation_method"
 ```
 
 ### Validate and Apply
 
+`apply` asks for confirmation by default. In a non-interactive shell it prints the plan, applies nothing and exits 0. Run the dry run, show it to the user, then apply with `--confirm=false`.
+
 ```bash
-# Validate definitions
+# Validate the project root (offline, no login). A subfolder cannot resolve
+# references to files outside it.
 rudder-cli validate -l ./
 
-# Preview changes
+# Preview changes (needs a login)
 rudder-cli apply --dry-run -l ./
 
-# Apply to workspace
-rudder-cli apply -l ./
+# Apply to workspace, after the user approves the dry run
+rudder-cli apply -l ./ --confirm=false
 ```
+
+Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 API rejected the request or was unreachable.
 
 ## Phase 6: Implementation
 
-With tracking plan applied, implement the feature with instrumentation.
+With the specs validated, implement the feature with instrumentation. Apply the plan to the dev workspace before you check that events pass the source's validation. Generating a typed client with `rudder-cli typer generate --local` reads the YAML on disk and needs no apply.
 
 ### Implementation Checklist
 
-- [ ] Tracking plan applied to workspace
+- [ ] Tracking plan validated, and applied to the dev workspace
 - [ ] Events documented for developers
 - [ ] Instrumentation added at correct points in code
 - [ ] Context middleware configured (workspace_id)
@@ -301,11 +377,13 @@ async function createAudience(config: AudienceConfig): Promise<Audience> {
 
   // Instrumentation
   analytics.track('Audience Created', {
-    audience_id: audience.id,
-    audience_name: audience.name,
-    audience_type: audience.type,
+    audience: {
+      audience_id: audience.id,
+      audience_name: audience.name,
+      audience_type: audience.type,
+    },
     condition_count: config.conditions.length,
-    template_used: config.templateId || null,
+    template_used: config.templateId ?? undefined,
     creation_method: config.method,
   });
 
@@ -371,5 +449,5 @@ Before implementation:
 - [ ] Shared patterns extracted as custom types
 - [ ] YAML definitions created
 - [ ] `rudder-cli validate` passes
-- [ ] Tracking plan applied to dev workspace
+- [ ] Tracking plan applied to dev workspace (after the user approved the dry run)
 - [ ] Implementation plan includes instrumentation points
