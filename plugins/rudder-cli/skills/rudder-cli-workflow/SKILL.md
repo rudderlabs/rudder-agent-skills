@@ -263,7 +263,7 @@ rudder-cli apply -l ./
 ### Debugging Validation Failures
 
 ```bash
-# Run validate with verbose output
+# Validate the project, or add --json for machine-readable diagnostics
 rudder-cli validate -l ./
 
 # Check specific file syntax

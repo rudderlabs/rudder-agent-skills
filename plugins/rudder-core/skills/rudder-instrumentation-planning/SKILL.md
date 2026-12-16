@@ -445,7 +445,7 @@ rudder-cli typer generate \
     --output ./src/analytics/generated
 ```
 
-`--platform` is required (`typescript`, `kotlin` or `swift`). Requires rudder-cli
+`--platform` is required (`typescript`, `kotlin`, `swift` or `go`). Requires rudder-cli
 >= 0.25.0, where `--local` went GA; on 0.24.0 and earlier it needs two feature flags.
 See the `rudder-typer-workflow` skill for those, the generated client's shape, and the
 provenance/CI discipline a committed client needs.

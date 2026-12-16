@@ -258,16 +258,16 @@ rudder-cli validate -l ./data-catalog/events/checkout.yaml
 rudder-cli validate -l ./data-catalog/events/
 ```
 
-### Verbose Output
+### JSON Output
+
+`validate` has no verbose flag. Its flags are `--json` and `--var-file`.
 
 ```bash
-rudder-cli validate -l ./
+rudder-cli validate -l ./ --json
 ```
 
-Shows:
-- Files being processed
-- Resources found
-- Validation rules applied
+Prints `{"diagnostics": [...], "summary": {"errors": 0, "warnings": 0}}`, one entry per
+error or warning.
 
 ### Check Resource References
 
@@ -301,8 +301,8 @@ rudder-cli workspace info
 # Re-authenticate if needed
 rudder-cli auth login
 
-# Show detailed validation
-rudder-cli validate -l ./
+# Machine-readable diagnostics
+rudder-cli validate -l ./ --json
 ```
 
 ## Quick Reference: Error → Fix
