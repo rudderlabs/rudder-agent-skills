@@ -197,8 +197,9 @@ and `session_id` required on every event.
 
 ## Quick Start
 
-Validate the specs. Unlike `typer generate --local`, `validate` reaches the workspace
-API, so it needs `rudder-cli auth login` and a network connection:
+Validate the specs. From rudder-cli 0.29.0 `validate` runs offline, like
+`typer generate --local`, so it needs no login and no network. Earlier releases need
+`rudder-cli auth login` first:
 
 ```bash
 rudder-cli validate -l ./

@@ -24,8 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `paths:` filter excluded call-site-only and catalog-only changes — exactly when the
   client is stale. Filter dropped, `schedule:` added, `.nvmrc` reference replaced (no
   such file), actions SHA-pinned, `permissions:` declared.
-- **`rudder-cli validate` needs auth and network**; the tracking-plan example said it
-  needed neither. `typer generate --local` is the offline loader.
+- **`rudder-cli validate` is offline from 0.29.0** (rudder-iac#905): it needs no login
+  and no network. The tracking-plan example now says so, and notes that earlier releases
+  need `rudder-cli auth login`.
 - **A fourth file still carried the phantom commands** —
   `rudder-instrumentation-debugging/references/error-reference.md` had `apply` inside
   the regeneration loop and a bare `typer generate`. `--verbose`, declared phantom in
