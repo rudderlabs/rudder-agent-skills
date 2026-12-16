@@ -333,7 +333,7 @@ rudder-cli auth login
 # Machine-readable validation diagnostics
 rudder-cli validate -l ./ --json
 
-# Print the events a local app sends (experimental)
+# Print the events a local app sends (rudder-cli 2.1.0 and later; earlier releases need the experimental flag)
 rudder-cli sources listen --port 4321
 ```
 
