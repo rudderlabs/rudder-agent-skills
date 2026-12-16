@@ -36,34 +36,56 @@ export interface Product {
 
 ```yaml
 # properties/product-properties.yaml
-version: "rudder/v1"
-kind: "property"
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: product-properties
 spec:
-  name: "product_category"
-  type: "string"
-  description: "Product category"
-  config:
-    enum:
-      - "footwear"
-      - "clothing"
-      - "accessories"
-      - "electronics"
----
-version: "rudder/v1"
-kind: "property"
-metadata:
-  name: "properties"
-spec:
-  name: "currency"
-  type: "string"
-  description: "Currency code"
-  config:
-    enum:
-      - "usd"
-      - "eur"
-      - "gbp"
+  properties:
+    - id: product_id
+      name: product_id
+      type: string
+    - id: product_sku
+      name: product_sku
+      type: string
+    - id: product_name
+      name: product_name
+      type: string
+    - id: product_category
+      name: product_category
+      type: string
+      description: Product category
+      config:
+        enum:
+          - footwear
+          - clothing
+          - accessories
+          - electronics
+    - id: product_price
+      name: product_price
+      type: number
+    - id: currency
+      name: currency
+      type: string
+      description: Currency code
+      config:
+        enum:
+          - usd
+          - eur
+          - gbp
+    - id: quantity
+      name: quantity
+      type: integer
+    - id: order_id
+      name: order_id
+      type: string
+    - id: order_total
+      name: order_total
+      type: number
+    - id: products
+      name: products
+      type: array
+      item_type: object
 ```
 
 ### Step 2: Identify Events from Code
@@ -89,51 +111,82 @@ Events to track:
 - Product Removed from Cart
 - Order Completed
 
-### Step 3: Build Events
+### Step 3: Build Events and the Tracking Plan
+
+Events carry a name and an event type. The tracking plan rules list the properties.
+
+```yaml
+# categories/categories.yaml
+version: rudder/v1
+kind: categories
+metadata:
+  name: categories
+spec:
+  categories:
+    - id: ecommerce
+      name: Ecommerce
+```
 
 ```yaml
 # events/ecommerce.yaml
-version: "rudder/v1"
-kind: "event"
+version: rudder/v1
+kind: events
 metadata:
-  name: "events"
+  name: ecommerce-events
 spec:
-  name: "Product Added to Cart"
-  description: "User added a product to their cart"
-  category: "urn:rudder:category/ecommerce"
-  rules:
-    - property: "urn:rudder:property/product_id"
-      required: true
-    - property: "urn:rudder:property/product_sku"
-      required: true
-    - property: "urn:rudder:property/product_name"
-      required: true
-    - property: "urn:rudder:property/product_category"
-      required: true
-    - property: "urn:rudder:property/product_price"
-      required: true
-    - property: "urn:rudder:property/currency"
-      required: true
-    - property: "urn:rudder:property/quantity"
-      required: true
----
-version: "rudder/v1"
-kind: "event"
+  events:
+    - id: product_added_to_cart
+      name: Product Added to Cart
+      event_type: track
+      description: User added a product to their cart
+      category: "#category:ecommerce"
+    - id: order_completed
+      name: Order Completed
+      event_type: track
+      description: Customer completed a purchase
+      category: "#category:ecommerce"
+```
+
+```yaml
+# tracking-plans/store.yaml
+version: rudder/v1
+kind: tracking-plan
 metadata:
-  name: "events"
+  name: store
 spec:
-  name: "Order Completed"
-  description: "Customer completed a purchase"
-  category: "urn:rudder:category/ecommerce"
+  id: store
+  display_name: Store Tracking Plan
   rules:
-    - property: "urn:rudder:property/order_id"
-      required: true
-    - property: "urn:rudder:property/order_total"
-      required: true
-    - property: "urn:rudder:property/currency"
-      required: true
-    - property: "urn:rudder:property/products"
-      required: true
+    - id: store_product_added_to_cart
+      type: event_rule
+      event: "#event:product_added_to_cart"
+      properties:
+        - property: "#property:product_id"
+          required: true
+        - property: "#property:product_sku"
+          required: true
+        - property: "#property:product_name"
+          required: true
+        - property: "#property:product_category"
+          required: true
+        - property: "#property:product_price"
+          required: true
+        - property: "#property:currency"
+          required: true
+        - property: "#property:quantity"
+          required: true
+    - id: store_order_completed
+      type: event_rule
+      event: "#event:order_completed"
+      properties:
+        - property: "#property:order_id"
+          required: true
+        - property: "#property:order_total"
+          required: true
+        - property: "#property:currency"
+          required: true
+        - property: "#property:products"
+          required: true
 ```
 
 ### Step 4: Instrument with Type Safety
@@ -189,34 +242,81 @@ export interface Subscription {
 
 ```yaml
 # properties/subscription-properties.yaml
-version: "rudder/v1"
-kind: "property"
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: subscription-properties
 spec:
-  name: "billing_cycle"
-  type: "string"
-  description: "Subscription billing frequency"
-  config:
-    enum:
-      - "monthly"
-      - "quarterly"
-      - "annual"
----
-version: "rudder/v1"
-kind: "property"
+  properties:
+    - id: subscription_id
+      name: subscription_id
+      type: string
+    - id: plan_name
+      name: plan_name
+      type: string
+    - id: billing_cycle
+      name: billing_cycle
+      type: string
+      description: Subscription billing frequency
+      config:
+        enum:
+          - monthly
+          - quarterly
+          - annual
+    - id: subscription_status
+      name: subscription_status
+      type: string
+      description: Current subscription status
+      config:
+        enum:
+          - trial
+          - active
+          - past_due
+          - canceled
+    - id: start_date
+      name: start_date
+      type: string
+      config:
+        format: date-time
+```
+
+```yaml
+# events/subscriptions.yaml
+version: rudder/v1
+kind: events
 metadata:
-  name: "properties"
+  name: subscription-events
 spec:
-  name: "subscription_status"
-  type: "string"
-  description: "Current subscription status"
-  config:
-    enum:
-      - "trial"
-      - "active"
-      - "past_due"
-      - "canceled"
+  events:
+    - id: subscription_created
+      name: Subscription Created
+      event_type: track
+      description: A customer started a subscription
+```
+
+```yaml
+# tracking-plans/billing.yaml
+version: rudder/v1
+kind: tracking-plan
+metadata:
+  name: billing
+spec:
+  id: billing
+  display_name: Billing Tracking Plan
+  rules:
+    - id: billing_subscription_created
+      type: event_rule
+      event: "#event:subscription_created"
+      properties:
+        - property: "#property:subscription_id"
+          required: true
+        - property: "#property:plan_name"
+          required: true
+        - property: "#property:billing_cycle"
+          required: true
+        - property: "#property:subscription_status"
+          required: true
+        - property: "#property:start_date"
 ```
 
 ### Instrumentation

@@ -22,7 +22,7 @@ These are not standard HTTP status codes — RudderStack uses them internally to
 | Code | Name | Behavior | Typical cause |
 |------|------|----------|--------------|
 | 298 | Filtered | Event dropped without delivery | Transformation returned `false`, `null`, or `[]` |
-| 299 | Suppressed | Event blocked without delivery | Tracking-plan governance (`block` mode) |
+| 299 | Suppressed | Event blocked without delivery | Tracking-plan violation handling (the source drops the event) |
 
 ### Retried codes (temporary failures — events are safe)
 
@@ -176,9 +176,9 @@ Both result in events not reaching the destination, but the cause and fix differ
 
 | | Filtered (298) | Suppressed (299) |
 |-|---------------|-----------------|
-| **Cause** | Transformation returned falsy/empty | Tracking-plan governance blocked event |
+| **Cause** | Transformation returned falsy/empty | The source dropped the event for a tracking-plan violation |
 | **Where to look** | Transformation code | Tracking plan violation log |
-| **Fix** | Correct transformation logic | Add event to tracking plan or loosen governance |
+| **Fix** | Correct transformation logic | Add event to tracking plan or loosen the source's drop settings |
 | **Data loss?** | Yes — event is dropped | Yes — event is dropped |
 
 Both are intentional outcomes, not errors. If they're unexpected, the fix is in the transformation or tracking plan.

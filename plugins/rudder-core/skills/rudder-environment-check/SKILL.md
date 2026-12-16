@@ -24,9 +24,14 @@ Run these checks in sequence:
 # Check if installed
 which rudder-cli
 
-# If installed, check authentication
-rudder-cli workspace info
+# If installed, check the version. These skills were checked against 2.1.0
+rudder-cli --version
+
+# Check authentication. Exit code 3 means not signed in, or the token lacks permission
+rudder-cli workspace info --json
 ```
+
+Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 API rejected the request or was unreachable. Read the exit code, not the error text.
 
 ### 2. Check Terraform (if using terraform workflows)
 
