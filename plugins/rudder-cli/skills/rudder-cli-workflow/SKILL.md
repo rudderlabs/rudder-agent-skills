@@ -31,7 +31,7 @@ rudder-cli workspace info --json
 }
 ```
 
-**If NOT authenticated**, the command exits non-zero with an error. rudder-cli reads the token from the `RUDDERSTACK_ACCESS_TOKEN` environment variable, from the keychain after a browser sign-in, or from the config file. When the variable is set, it wins over both.
+**If NOT authenticated**, the command exits 3 with an error (see [Exit codes](#exit-codes)). rudder-cli reads the token from the `RUDDERSTACK_ACCESS_TOKEN` environment variable, from the keychain after a browser sign-in, or from the config file. When the variable is set, it wins over both.
 
 Sign in as `rudder-cli-setup` says: browser sign-in with `rudder-cli auth login` (rudder-cli 2.0.0 or later), or `RUDDERSTACK_ACCESS_TOKEN` in CI. Never ask for a token in chat.
 
@@ -42,8 +42,13 @@ Sign in as `rudder-cli-setup` says: browser sign-in with `rudder-cli auth login`
 | `rudder-cli workspace info --json` | Show current authenticated workspace |
 | `RUDDERSTACK_ACCESS_TOKEN` (env var) | Token for CI and the fallback; wins over the keychain and the config file |
 | `rudder-cli auth login` | Sign in through the browser and store a token in the OS keychain |
+| `rudder-cli auth login --no-browser`, `--json` | Print the sign-in URL without opening a browser; print the result as one JSON line |
+| `rudder-cli auth login --with-token` | Read a token from stdin and store it in the config file (CI, hosts with no keychain) |
+| `rudder-cli auth logout` | Remove the stored token and try to revoke it |
 
-**Always verify `workspace info` before `apply`** to ensure you're targeting the correct workspace.
+`rudder-cli-setup` covers sign-in in full.
+
+**Always verify `workspace info` before `apply`** to ensure you're targeting the correct workspace. `apply` also prints the workspace name, ID and region before its plan, but `destroy` prints no workspace.
 
 ### Credential Security
 
@@ -102,23 +107,30 @@ digraph workflow {
 
 | Command | Purpose | When to Use |
 |---------|---------|-------------|
-| `rudder-cli validate -l ./` | Check YAML syntax and semantic rules | After any edit |
-| `rudder-cli apply --dry-run -l ./` | Preview changes without applying (this is the plan; there is no separate `plan` command) | After validation passes |
-| `rudder-cli apply --confirm=false -l ./` | Apply without the interactive prompt | Agents, CI, piped output |
-| `rudder-cli apply -l ./` | Apply after an interactive confirmation prompt | A person at a terminal only |
+| `rudder-cli validate -l <spec folder>` | Check YAML syntax and semantic rules, offline and without a token | After any edit |
+| `rudder-cli validate --json -l <spec folder>` | The same, with diagnostics as one JSON document (`-j`) | A script or agent reading the result |
+| `rudder-cli apply --dry-run -l <spec folder>` | Preview changes without applying (this is the plan; there is no separate `plan` command) | After validation passes |
+| `rudder-cli apply --dry-run --json -l <spec folder>` | Preview as one JSON document (`-j`) | A script or agent reading the plan |
+| `rudder-cli apply --confirm=false -l <spec folder>` | Apply without the interactive prompt | Agents, CI, piped output |
+| `rudder-cli apply --confirm=false --json -l <spec folder>` | Apply and print the plan and results as one JSON document | A script or agent reading the result |
+| `rudder-cli apply -l <spec folder>` | Apply after an interactive confirmation prompt | A person at a terminal only |
+| `rudder-cli destroy --dry-run` | List every CLI-managed resource in the workspace that `destroy` would delete | Only when the user asks to tear a workspace down |
 | `--var-file <name>.vars.yaml` | Resolve `{{ .NAME }}` references (repeatable; accepted by `validate` and `apply`) | Specs that reference variables or secrets |
 | `rudder-cli workspace accounts list --json` | List workspace accounts (warehouse/source/etc.) and their IDs | Resolving an `account_id`/`accountId` for a resource spec |
+| `rudder-cli workspace info`, `event-stream-sources list`, `retl-sources list`, `tracking-plans list` (each `--json`) | Show the workspace or list what it holds | Checking the target workspace or looking up ids. `references/workspace-commands.md` has the JSON shapes, the config file keys, experimental flags and `import workspace --var-file` and `--merge` |
 
-**Note:** `-l ./` specifies the project location (current directory).
+**Note:** `-l` (`--location`) is the project location. `validate`, `apply` and `transformations test` parse every `.yaml` and `.yml` file under it, including `.github/workflows/*.yml` and `node_modules/`, and fail with exit 2 on any file that is not a spec (`error[project/spec-syntax-parse-valid] ... field name not found in type specs.Spec`). `.json` files are ignored. Examples below use `-l ./` for a folder that holds only specs. At the root of an application repository, point `-l` at the spec folder instead, for example `-l rudder`. A missing folder exits 1. A folder with no specs validates with exit 0, so a wrong path looks like success.
+
+`--json` on `apply` needs `--dry-run` or `--confirm=false`, prints one document on stdout and sends human output to stderr. Failures exit 2 (validation), 3 (not authenticated or no permission) or 4 (API rejected or unreachable), and 1 when the CLI cannot say which. Branch on non-zero or on the specific code, never on exactly `1`. `references/automation.md` has the JSON shapes, the full exit-code table and `destroy`.
 
 ### Looking up account IDs
 
 Many resource specs reference a workspace account by id — e.g. a Data Graph's `spec.account_id` needs the warehouse account it runs against. Resolve it from the CLI rather than guessing:
 
 ```bash
-# Always use --json in agent/non-interactive contexts.
-# The plain table output requires a TTY and fails with
-# "could not open a new TTY" when piped.
+# Use --json in agent/non-interactive contexts: it is easy to parse.
+# Up to rudder-cli 2.0.0 the plain table fails with
+# "could not open a new TTY" when piped. From 2.1.0 it prints the table.
 rudder-cli workspace accounts list --json
 ```
 
@@ -128,6 +140,7 @@ Each line is one account object. The fields that matter:
 - **`name`** — human label (e.g. `Snowflake`).
 - **`definition.category`** — account role: `wht` = warehouse connection, `source` = source connection, `profilesStore`, etc.
 - **`definition.type`** — engine: `snowflake`, `databricks`, `git`, …
+- **`externalId`** and **`managed`**. A non-empty `externalId` means a CLI project already manages the account.
 - **`options`** — connection details (`account`, `dbname`, `warehouse`, `schema`, `role`, `user`) to disambiguate when several accounts share a name.
 
 Filter to narrow the list:
@@ -140,9 +153,11 @@ rudder-cli workspace accounts list --category source --json
 rudder-cli workspace accounts list --type snowflake --json
 ```
 
+To write a `kind: account` spec, adopt an account made in the dashboard, set up an OAuth account, or configure a Google Pub/Sub destination (`auth_method`, workload identity), read `references/accounts-and-destinations.md`.
+
 **This is the authoritative way to discover account IDs** — including accounts created through the Data Graph UI or a warehouse connection, which are *not* discoverable via `rudder-mcp` (the MCP only surfaces accounts reachable through a rETL source or destination). When working without a rETL source yet (e.g. building a workspace from scratch), `rudder-cli workspace accounts list` is the fallback the agent must use.
 
-**`-c <path>` selects the config (workspace).** A browser-login token is stored in the keychain per API host, so signing in under `prod.config.json` also points `dev.config.json` at that token. Per-environment configs for one host need a token each, saved with `rudder-cli auth login --with-token -c <path>` (rudder-cli 2.0.0 or later). Pass `-c` explicitly if you maintain per-environment configs (e.g. `~/.rudder/dev.config.json`, `~/.rudder/prod.config.json`); without it, rudder-cli uses the default config that `rudder-cli auth login` last wrote. A set `RUDDERSTACK_ACCESS_TOKEN` overrides the token in any config file, so `-c` does not change the workspace while the variable is set. Verify the target with `rudder-cli workspace info --json -c <path>` before `apply`.
+**`-c <path>` selects the config (workspace).** A browser-login token is stored in the keychain per API host, so signing in under `prod.config.json` also points `dev.config.json` at that token. Per-environment configs for one host need a token each, saved with `rudder-cli auth login --with-token -c <path>` (rudder-cli 2.0.0 or later). `--with-token` on a config that holds a browser login also deletes that host's keychain token, which breaks every other config that relies on it. Pass `-c` explicitly if you maintain per-environment configs (e.g. `~/.rudder/dev.config.json`, `~/.rudder/prod.config.json`); without it, rudder-cli uses the default config that `rudder-cli auth login` last wrote. A set `RUDDERSTACK_ACCESS_TOKEN` overrides the token in any config file, so `-c` does not change the workspace while the variable is set. Verify the target with `rudder-cli workspace info --json -c <path>` before `apply`.
 
 ## Variables and secrets
 
@@ -235,14 +250,14 @@ Found N error(s), M warning(s)
 | Error | Meaning | Fix |
 |-------|---------|-----|
 | `'import_name' must be camelCase of 'name'` | Library import_name doesn't match name | Convert name to camelCase |
-| `spec-syntax-valid` | YAML schema violation | Check required fields |
-| `code file not found` | File path in spec doesn't exist | Fix file path or create file |
-| `mutually exclusive: code and file` | Both inline code and file specified | Use one or the other |
+| `path does not exist or is not accessible` | The `file` path in the spec does not exist | Fix the file path or create the file |
+| `'file' and 'code' cannot be specified together` (and `'code' and 'file' cannot be specified together`) | Both `file` and inline `code` are set. The CLI reports one error on each line | Use one or the other |
+| `field name not found in type specs.Spec` under `project/spec-syntax-parse-valid` | The path holds a YAML file that is not a spec, such as `.github/workflows/ci.yml` | Point `-l` at the spec folder |
 
 ### Validation Error Resolution Pattern
 
 1. Read the error message carefully - it includes file and line number
-2. The rule ID (e.g., `transformations/transformation-library/spec-syntax-valid`) tells you what's being validated
+2. The rule ID (e.g., `transformations/transformation-library/spec-syntax-valid`, where `spec-syntax-valid` is a rule name and not a message) tells you what's being validated
 3. Fix the specific issue mentioned
 4. Re-run validate until it passes
 
@@ -252,12 +267,17 @@ Found N error(s), M warning(s)
 rudder-cli apply --dry-run -l ./
 ```
 
-> **`apply` deletes every CLI-managed resource that your project does not declare.** A resource is CLI-managed when it has an external id, which `apply` sets when it creates the resource or imports it from a spec that `rudder-cli import` wrote. On each run, `apply` loads the workspace's CLI-managed resources from every provider (sources, destinations, tracking plans, transformations and the rest), not only the kinds in your project, and plans a delete for each one missing from the local project. These are listed under `Removed resources:`. Resources created in the dashboard have no external id, so `apply` never loads, updates or deletes them. There is no flag to scope apply to a subset (`apply` accepts `--location`, `--dry-run`, `--confirm` and `--var-file`). If another project, or an earlier run from a different directory, manages resources in the same workspace, expect them under `Removed resources:`; confirm those deletions are acceptable before applying. Treat the project directory as the source of truth for every CLI-managed resource in the workspace.
+`--dry-run` exits 0 when it can plan. A project that fails to load exits 2, a rejected token exits 3 and an API failure exits 4.
+
+> **`apply` deletes every CLI-managed resource that your project does not declare.** A resource is CLI-managed when it has an external id, which `apply` sets when it creates the resource or imports it from a spec that `rudder-cli import` wrote. On each run, `apply` loads the workspace's CLI-managed resources from every provider (sources, destinations, tracking plans, transformations and the rest), not only the kinds in your project, and plans a delete for each one missing from the local project. These are listed under `Removed resources:`. Resources created in the dashboard have no external id, so `apply` never loads, updates or deletes them. The one exception is a spec that carries import metadata, which can adopt such a resource (listed under `Importable resources`). There is no flag to scope apply to a subset (`apply` accepts `--location`, `--dry-run`, `--confirm`, `--json` and `--var-file`). If another project, or an earlier run from a different directory, manages resources in the same workspace, expect them under `Removed resources:`; confirm those deletions are acceptable before applying. Treat the project directory as the source of truth for every CLI-managed resource in the workspace.
 
 **Output shows:**
 - `New resources:` - Resources that will be created
 - `Updated resources:` - Resources that will be modified (shows diff)
 - `Removed resources:` - CLI-managed resources in the workspace but not in your project. These will be **deleted**
+- `Importable resources:` - Resources that the spec's import metadata adopts. `Importable resources, changed on import:` shows the diff. `Importable resources, secrets re-applied on import (values can't be read back):` lists those that only re-send secrets
+- `Always re-applied (secret values can't be read back):` - Resources whose only difference is a secret that the API never returns. They appear in every dry run, so they are not drift
+- `No changes to apply` - Nothing differs, and the plan is empty
 
 ### Reading Dry Run Output
 
@@ -330,8 +350,8 @@ rudder-cli apply --confirm=false -l ./
 ### Debugging Validation Failures
 
 ```bash
-# Run validate with verbose output
-rudder-cli validate -l ./ --verbose
+# Read the diagnostics as JSON (validate has no --verbose flag)
+rudder-cli validate -l ./ --json
 
 # Check specific file syntax
 cat transformations/my-spec.yaml | yq .  # Validate YAML syntax
@@ -340,23 +360,9 @@ cat transformations/my-spec.yaml | yq .  # Validate YAML syntax
 node --check transformations/javascript/my-code.js
 ```
 
-## Error Categories
+## Error categories
 
-### Syntax Errors (validate catches)
-- Invalid YAML structure
-- Missing required fields
-- Invalid field values
-- File path issues
-
-### Semantic Errors (validate catches)
-- `import_name` not matching `name` in camelCase
-- Invalid language values
-- Code syntax errors
-
-### Runtime Errors (apply catches)
-- API authentication failures
-- Permission issues
-- Resource conflicts in workspace
+`validate` catches syntax and semantic errors, and `apply` catches runtime errors (authentication, permissions, workspace conflicts). `validate` needs no token and makes no API call. See `references/automation.md` for the lists.
 
 ## Tips
 
@@ -385,11 +391,12 @@ done
 
 | Symptom | Check | Fix |
 |---------|-------|-----|
-| "unauthorized" or "401" error | Not authenticated | Run `rudder-cli auth login` (see `rudder-cli-setup`). In CI, check `RUDDERSTACK_ACCESS_TOKEN` |
+| "unauthorized", "401" or exit 3 | Not authenticated | Run `rudder-cli auth login` (see `rudder-cli-setup`). In CI, check `RUDDERSTACK_ACCESS_TOKEN` |
 | "workspace info" shows wrong workspace | Authenticated to wrong workspace | Run `rudder-cli auth login` and pick the right workspace, or use a token from it. A set `RUDDERSTACK_ACCESS_TOKEN` wins over `auth login` and `-c` |
 | `error[project/var-substitution]: undefined variable` | A `{{ .NAME }}` reference has no value | Pass the var file with `--var-file`, or set `RUDDER_<NAME>` |
-| "Project configuration is valid" but dry-run shows nothing | No changes detected | Verify files are in correct location |
+| "Project configuration is valid" but dry-run prints `No changes to apply` | No changes detected, or `-l` points at a folder with no specs | Verify the files are in the folder `-l` names |
+| `validate` exits 2 with `field name not found in type specs.Spec` on a `.github` or `node_modules` file | `-l ./` at an application repo root parses every YAML file | Point `-l` at the spec folder |
 | Validation passes but dry-run fails | API/auth issue | Run `rudder-cli workspace info --json` to verify auth |
-| `apply` exits without applying, no error | Default `--confirm=true` auto-declined in a non-TTY (piped/CI/agent) context | Re-run with `--confirm=false` |
-| `Removed resources:` lists resources you didn't expect | `apply` deletes every CLI-managed resource (one with an external id) that the project does not declare, across all providers | Add those resources to your project (e.g. via `rudder-cli import`), or confirm the deletions are intended |
+| `apply` exits without applying, no error | Default `--confirm=true` auto-declined because stdout is not a terminal (piped/CI/agent) | Re-run with `--confirm=false`. With stdout on a terminal but stdin not, the prompt fails with `error reading response` instead |
+| `Removed resources:` lists resources you didn't expect | `apply` deletes every CLI-managed resource (one with an external id) that the project does not declare, across all providers | Add those resources to your project (for example with `rudder-cli import workspace`; `rudder-cli import` alone only prints help), or confirm the deletions are intended |
 | Changes not appearing | Wrong project path | Verify `-l ./` points to right directory |

@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`rudder-cli` 0.0.10 / `rudder-cli-workflow`.** Two new references cover what the
+  skills left out for rudder-cli 2.1.0. `accounts-and-destinations.md` has the
+  `account` kind with its fields per definition, adopting accounts made in the
+  dashboard, OAuth accounts and the experimental browser authorization, how a
+  destination names an account, and Google Pub/Sub `auth_method` with workload
+  identity, each with an example checked by `validate`. `workspace-commands.md` has the
+  `workspace` subcommands with their flags and `--json` shapes, the config file keys,
+  experimental flags and the rule that `RUDDERSTACK_CLI_EXPERIMENTAL` must be on before
+  any `RUDDERSTACK_X_*` variable works, and `import workspace --var-file` and `--merge`.
+
+- **`rudder-cli` 0.0.9 / `rudder-reverse-etl`.** New skill for reverse ETL with
+  rudder-cli 2.1.0. It covers the `retl-source-sql-model`, `retl-source-table` and
+  `retl-connections` specs with every field, the mapping flows, sync behaviours and
+  cron rules, `retl-sources validate` (offline), `retl-sources preview` run with
+  `--json` or `--interactive=false` in an agent shell, `import retl-sources` and
+  `import workspace` for adoption, the changes `apply` refuses, and the validate
+  messages with their fixes. Every example passed `rudder-cli validate` (DEX-1276).
+
 - **`rudder-core` 0.0.11 / `rudder-tracking-review`.** New skill for a coding
   agent that reviews, or self-reviews, a code change to analytics calls. It says what
   to look for, and how to check the change against the tracking plan, the events the
@@ -31,6 +49,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (rudderlabs/rudder-iac#1054) and add the name to the usage telemetry and to the
   User-Agent of API calls. An older rudder-cli ignores it, and one with telemetry
   turned off sends neither.
+
+- **`rudder-core` 0.0.18 / `rudder-setup`.** The skill matches rudder-cli 2.1.0.
+  `sources listen` needs no experimental variable, `workspace info` with no token
+  exits 3, and the skill branches on exit codes 2, 3 and 4 where it matched message
+  text. A new `references/cli-notes.md` covers `apply --json`, the write key in
+  `workspace event-stream-sources list --json`, `auth login --json`, the stderr
+  output and 5 minute limit of `auth login`, a Linux host with no keychain, the plain
+  text token that `--with-token` stores, EU routing, telemetry and
+  `RUDDERSTACK_CLI_DEVICE_NAME`. The upgrade prompt lists the 2.0.0 and 2.1.0 breaking
+  changes, and a source build that reports 0.0.0 is no longer told to upgrade.
+  `NAME: ""` fails validation on a required secret, a `RUDDER_<NAME>` variable does
+  not rescue an empty var-file line, and `unique`, `onlyForSourceTypes` and the extra
+  `docs destination` fields are described.
+
+- **`rudder-cli` 0.0.8 / `rudder-cli-setup`, `rudder-cli-workflow`, `rudder-transformations`, README.**
+  The skills match rudder-cli 2.1.0. `rudder-cli-workflow` drops `validate --verbose`,
+  uses the real error text, lists `apply --json`, `validate --json`, `destroy` and the
+  exit codes 0 to 4, names every plan section, and tells the agent to point `-l` at the
+  spec folder because `-l ./` parses every YAML file under it. The plain accounts table
+  no longer needs a terminal from 2.1.0. `rudder-cli-setup` adds exit codes,
+  `auth login --json`, the 5 minute sign-in limit, token expiry warnings, EU routing and
+  the API URL variable, telemetry and its opt-out, `RUDDER_CLI_VERSION`, the keychain
+  failure on Linux and what `--with-token` stores, and says what 2.x changed.
+  `rudder-transformations` uses `transformEvent` for Python and describes
+  `transformations test` as a remote test that stages unpublished versions, writes
+  `test-results.json` and needs `--force` on a second run. The README names
+  `rudder-cli typer` and its four platforms.
+
+- **`rudder-core` 0.0.17 / instrumentation, catalog, tracking plan, data graph and
+  debugging skills.** The YAML in these skills now validates with `rudder-cli` 2.1.0:
+  plural kinds, `id` lists, `#kind:id` references, snake_case config, `event_type`, and
+  rules in the tracking plan. Unplanned events are handled with the `drop_*` settings on
+  the event stream source, not `governance` on the plan. Removed `validate --verbose`,
+  `rudder-cli get`, `typer init` and the `log` and `forward` modes, which do not exist.
+  Non-interactive `apply` examples pass `--confirm=false`, and the skills list the exit
+  codes. The catalog and tracking plan skills have a variants and discriminator section.
+  The data graph skill fixes the worked example, the column description limit and the
+  troubleshooting messages, and says that `data-graphs validate` checks the warehouse.
+  `rudder-environment-check` checks the CLI version.
+
+- **`rudder-cli` 0.0.7 / `rudder-import-and-evolve`.** Documents the real `imported/`
+  layout, the `metadata.import` shape, what import covers, the secrets var file, and
+  that import refuses an existing `imported/` or a project with pending changes.
+  Removes `--force`, `--resources` and re-import to overwrite. The evolution patterns
+  are `rudder/v1` specs that pass `validate`.
 
 - **`rudder-ai-events` 0.0.13.** The skills no longer name an SDK or checker release.
   .NET plans resolve the latest `RudderStack.AI` from NuGet like the other SDKs, with

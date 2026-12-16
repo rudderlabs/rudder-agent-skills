@@ -121,7 +121,7 @@ Optional per-column overrides under a model's `columns:` block. **Sparse** — l
 |-------|------|----------|-------------|
 | `name` | String | Yes | Warehouse column name (must match the model's `table`) |
 | `display_name` | String | Conditional | Alias shown in the Audience Builder instead of the raw column name. ≤255 chars, case-insensitive-unique within the model |
-| `description` | String | Conditional | Note shown alongside the column. ≤255 chars; no uniqueness constraint |
+| `description` | String | Conditional | Note shown alongside the column. ≤2000 chars; no uniqueness constraint |
 | `pii_mask` | Bool | No | When `true`, masks the column's values (`***`) in the Data Graph preview. Defaults to `false`. **Enterprise only** — the server rejects `pii_mask: true` on other plans |
 
 Each `columns` entry must set **at least one** of `display_name`, `description`, or `pii_mask` (an entry with only `name` is invalid). `apply` is declarative — drop a column's entry to clear its metadata. In the preview, masked values show as `***`; users with the **PII rETL Data Access** permission (or enterprise admins) can reveal the clear text.
@@ -134,13 +134,16 @@ Each `columns` entry must set **at least one** of `display_name`, `description`,
 - **Event↔event relationships are forbidden**
 - Event→entity cardinality must be `many-to-one`
 - Entity→event cardinality must be `one-to-many`
+- `rudder-cli validate` checks the rules above offline. Whether the tables, columns and join keys exist in the warehouse, and whether their types fit, is checked by `rudder-cli data-graphs validate`, which needs a login
 - Entity↔entity can be any cardinality
 - `target` must use URN syntax `#data-graph-model:<model-id>` and resolve to a model in the same spec
 - `display_name` must be unique **among models** and, separately, **among relationships** — the two are independent namespaces, so a model and a relationship may share a name, but two models (or two relationships) may not
-- Declare each relationship **once, on a single model** — do not also declare its inverse on the target model; the graph traverses it both ways. Double-declaration collides on the relationship `display_name` and inflates the relationship count
+- At most **one relationship per directed pair** of models (rule `relationship-unique-pair`). A relationship from `branches` to `contacts` and another from `contacts` to `branches` are two different pairs and both pass. Two relationships from `branches` to `contacts` fail
+- Model and relationship `id`s are **project-wide**. Two data graphs that each define a model `users` fail with `duplicate URN 'data-graph-model:users'`. Prefix the ids per graph
 - `root: true` is an optional entity-only flag; multiple roots are allowed and the count is not validated
 - `columns` is optional and **sparse** — list only the columns you want to relabel or flag; unlisted columns keep their raw warehouse names
 - each `columns[]` entry needs `name` plus at least one of `display_name` / `description` / `pii_mask` (an entry with only `name` is invalid)
+- column `name`s must be unique within a model, and `display_name` and `description` must not have leading or trailing whitespace or control characters
 - `columns[].display_name` is **case-insensitive-unique within a model** — a separate namespace from model and relationship `display_name` uniqueness; `description` has no uniqueness constraint
 - `columns[].pii_mask` is an optional boolean (default `false`); marking a column `pii_mask: true` is **enterprise-only** and the server rejects it on other plans
 
@@ -194,7 +197,7 @@ spec:
           source_join_key: "BRANCH_ID"
           target_join_key: "BRANCH_ID"
         - id: "contact-has-leads"
-          display_name: "Has Leads Sent"
+          display_name: "Contact Has Leads Sent"
           cardinality: "one-to-many"
           target: "#data-graph-model:leads-sent"
           source_join_key: "CONTACT_ID"
@@ -209,6 +212,8 @@ spec:
       timestamp: "SENT_AT"
 ```
 
+Relationship display names are unique across the graph. Both `branches` and `contacts` have a leads relationship, so the second one carries a prefix.
+
 **Audiences this graph enables:**
 
 1. "Branches with no leads in the last 30 days" — Branch entity + Leads Sent event + time window
@@ -217,43 +222,53 @@ spec:
 
 ## Troubleshooting
 
-### "primary_id required for entity type"
+The messages below are the ones `rudder-cli validate` prints in 2.1.0. Match on the text, or on the rule id after `error[`.
 
-You set `type: "entity"` but forgot `primary_id`. Add the column that uniquely identifies rows.
+### `'primary_id' is required for entity models`
 
-### "timestamp required for event type"
+Rule `datagraph/data-graph/spec-syntax-valid`. You set `type: "entity"` but forgot `primary_id`. Add the column that uniquely identifies rows.
 
-You set `type: "event"` but forgot `timestamp`. Add the business-time column (not `loaded_at` or `snapshot_date`).
+### `'timestamp' is required for event models`
 
-### "Event to event relationships are not allowed"
+Rule `datagraph/data-graph/spec-syntax-valid`. You set `type: "event"` but forgot `timestamp`. Add the business-time column (not `loaded_at` or `snapshot_date`).
 
-You tried to create a relationship between two event models. This is forbidden. Events must relate to entities, not to other events.
+### `event models cannot be connected to other event models`
 
-### "Invalid cardinality for entity to event relationship"
+Rule `datagraph/data-graph/relationship-cardinality-valid`. You tried to create a relationship between two event models. This is forbidden. Events must relate to entities, not to other events.
 
-Entity→Event must be `one-to-many`. Event→Entity must be `many-to-one`. Check the direction.
+### `relationships from entity models to event models must have cardinality 'one-to-many', got "many-to-one"`
 
-### "Model reference not found"
+Rule `datagraph/data-graph/relationship-cardinality-valid`. Entity→Event must be `one-to-many`. Event→Entity must be `many-to-one`. Check the direction.
 
-The `target` URN doesn't match any `id` in the same spec. Check for typos. Remember: `#data-graph-model:orders` must match a model with `id: "orders"`.
+### `target model "data-graph-model:<id>" does not exist`
 
-### "Duplicate display_name"
+Rule `datagraph/data-graph/relationship-refs-valid`. The `target` URN doesn't match any model `id` in the project. Check for typos. Remember: `#data-graph-model:orders` must match a model with `id: "orders"`. A `target` without the prefix, such as `orders`, fails earlier with `invalid model reference format, expected '#data-graph-model:<id>'`.
 
-Two models share a `display_name`, or two relationships share one. Names must be unique **within each type** — model names among models, relationship names among relationships. (A model and a relationship may share a name; the namespaces are separate.)
+### `duplicate model display name "<name>"` and `duplicate relationship display name "<name>"`
+
+Rule `datagraph/data-graph/unique-names-valid`. Two models share a `display_name`, or two relationships share one. Names must be unique **within each type**: model names among models, relationship names among relationships. A model and a relationship may share a name, because the namespaces are separate. The check covers one data graph.
 
 A common trigger is two relationships that naturally share a label — e.g. `sale-via-channel` and `interaction-via-channel` both wanting "Via Channel". Prefix with the source entity to disambiguate: "Sale Via Channel" and "Interaction Via Channel". The same fix applies to any pair of symmetric relationships pointing at the same target entity.
 
-### "Invalid table reference"
+### `a relationship from model "data-graph-model:a" to model "data-graph-model:b" already exists; at most one relationship is allowed per source-target pair`
+
+Rule `datagraph/data-graph/relationship-unique-pair`. Two relationships share the same source and target model. Merge them or drop one.
+
+### `duplicate URN 'data-graph-model:<id>'`
+
+Rule `project/duplicate-urn`. Another data graph in the project already has a model or relationship with this `id`. Ids are project-wide, so prefix them per graph.
+
+### `'table' must be a 3-part reference in the format catalog.schema.table`
 
 The `table` must be 3-part: `catalog.schema.table`. Common mistake: using 2-part `schema.table`.
 
 ### Validation passes but audiences return wrong data
 
-Most likely cause: wrong join keys. The YAML is syntactically valid but semantically wrong. Verify join keys match actual FK relationships in the warehouse.
+Most likely cause: wrong join keys. `rudder-cli validate` is offline, so the YAML can be valid and still point at a column that does not exist or does not match. Run `rudder-cli data-graphs validate --all`, which checks tables, columns and join keys against the warehouse, then verify join keys match actual FK relationships.
 
 ### `apply` fails on a missing / invalid `account_id`
 
-The account only needs to *exist* — you do **not** need to select it in the Data Graph UI, and you do **not** need a RETL source. List the warehouse accounts and copy the `id`:
+`validate` does not check the account, so a bad `account_id` shows up in `data-graphs validate` or `apply`. The account only needs to *exist*. You do **not** need to select it in the Data Graph UI, and you do **not** need a RETL source. List the warehouse accounts and copy the `id`:
 
 ```bash
 rudder-cli workspace accounts list --category source --json
@@ -267,12 +282,18 @@ rudder-cli workspace accounts list --category source --json
 # List warehouse accounts; the `id` field is the spec.account_id value
 rudder-cli workspace accounts list --category source --json
 
-# Validate all data-graph specs in current directory
+# Validate all specs in the project (offline, no login). Exit 2 means fix the YAML.
 rudder-cli validate -l ./
 
-# Dry run to preview changes
+# Check tables, columns and join keys against the warehouse (needs a login)
+rudder-cli data-graphs validate --all --json
+
+# Dry run to preview changes (needs a login)
 rudder-cli apply --dry-run -l ./
 
-# Apply to workspace
-rudder-cli apply -l ./
+# Apply to workspace, after the user approves the dry run.
+# Without --confirm=false a non-interactive shell prints the plan, applies nothing and exits 0.
+rudder-cli apply -l ./ --confirm=false
 ```
+
+Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 API rejected the request or was unreachable.

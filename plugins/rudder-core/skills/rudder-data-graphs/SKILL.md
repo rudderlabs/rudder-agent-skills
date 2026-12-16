@@ -107,9 +107,18 @@ Every shortlisted source becomes one of:
 - `source_join_key` is the column on the *current* model (the one declaring the relationship).
 - `target_join_key` is the column on the *target* model.
 - Cardinality describes how many target rows exist per source row: `branch → contacts` is `one-to-many` from the branch's perspective.
-- **Declare each relationship once, on one side only.** Do not also declare the inverse on the target model — the graph traverses it both ways. A double-declaration collides on `display_name` (which must be unique across all relationships) and inflates the relationship count.
+- **At most one relationship per directed pair of models.** The rule `datagraph/data-graph/relationship-unique-pair` fails a second relationship from the same source model to the same target model: `a relationship from model "data-graph-model:branches" to model "data-graph-model:contacts" already exists; at most one relationship is allowed per source-target pair`. A relationship in the other direction (`branches` to `contacts`, then `contacts` to `branches`) is a separate pair and passes. Each relationship needs its own `id` and its own `display_name`, and the display name must be unique across the relationships of one graph.
+- **Model and relationship ids are project-wide.** Two graphs that each have a model `users` fail with `duplicate URN 'data-graph-model:users'`. Prefix the ids per graph.
 
-**Verify join keys before writing the YAML.** A wrong join key passes `validate` but silently returns the wrong audience population. If you have direct warehouse access (an MCP server, a CLI like `snowsql`/`bq`/`psql`, or an IDE connection), confirm every `source_join_key` and `target_join_key` exists on its table with one batched introspection query — RETL config alone does not catch typos or renamed columns:
+**Verify join keys before writing the YAML.** `rudder-cli validate` is offline and checks the spec only, so a wrong join key, a misspelled column or a table that does not exist passes it. The warehouse checks come from `rudder-cli data-graphs validate`, which sends each model (table, primary id or timestamp) and each relationship (tables, join keys, cardinality) to the API and checks them against the warehouse: table existence, column existence and type compatibility. It needs a login:
+
+```bash
+rudder-cli data-graphs validate --all --json        # every model and relationship
+rudder-cli data-graphs validate --modified          # only new or changed ones
+rudder-cli data-graphs validate relationship <id>   # one relationship
+```
+
+Run both commands, `validate` for the spec rules and `data-graphs validate` for the warehouse. If you have direct warehouse access (an MCP server, a CLI like `snowsql`/`bq`/`psql`, or an IDE connection), confirm every `source_join_key` and `target_join_key` exists on its table with one batched introspection query. RETL config alone does not catch typos or renamed columns:
 
 | Warehouse | One-shot query |
 |---|---|
@@ -120,27 +129,35 @@ Every shortlisted source becomes one of:
 
 If you have no warehouse access, fall back to the rule in **Validation & handoff**: flag every inferred join key and require confirmation before `apply`.
 
-**Minimal skeleton:**
+**Minimal skeleton.** Replace the example names with the customer's tables and columns:
 
 ```yaml
 version: "rudder/v1"
 kind: "data-graph"
 metadata:
-  name: "<customer>-<domain>-data-graph"
+  name: "acme-sales-data-graph"          # <customer>-<domain>-data-graph
 spec:
-  id: "<customer>-<domain>-data-graph"
-  account_id: "<warehouse-account-id>"
+  id: "acme-sales-data-graph"
+  account_id: "2abc123xyz"               # warehouse account id, see Step 4a
   models:
-    - id: "<root-entity>"
+    - id: "customers"                    # root entity
+      display_name: "Customers"
       type: "entity"
-      primary_id: "<pk-column>"
-      relationships: [...]
-    - id: "<related-entity>"
-      type: "entity"
-      primary_id: "<pk-column>"
-    - id: "<event-model>"
+      table: "ACME_DB.SALES.DIM_CUSTOMERS"   # catalog.schema.table
+      primary_id: "CUSTOMER_KEY"
+      root: true
+      relationships:
+        - id: "customer-has-orders"
+          display_name: "Has Orders"
+          cardinality: "one-to-many"
+          target: "#data-graph-model:orders"
+          source_join_key: "CUSTOMER_KEY"
+          target_join_key: "CUSTOMER_KEY"
+    - id: "orders"                       # event model
+      display_name: "Orders"
       type: "event"
-      timestamp: "<timestamp-column>"
+      table: "ACME_DB.SALES.FACT_ORDERS"
+      timestamp: "ORDERED_AT"
 ```
 
 For the full annotated template (every field, relationship examples, worked example on Property-vertical data), read `references/data-graph-yaml-template.md`.
@@ -151,17 +168,17 @@ For vertical-specific starting shapes (Property / E-commerce / SaaS), read `refe
 
 ## Step 4a — Resolve the warehouse `account_id`
 
-`spec.account_id` must be the id of the **warehouse account** the graph runs against. The account only needs to *exist* — it does not need to be selected in the Data Graph UI first, and you do not need a RETL source to obtain its id.
+`spec.account_id` must be the id of the **warehouse account** the graph runs against. The account only needs to *exist*. It does not need to be selected in the Data Graph UI first, and you do not need a RETL source to obtain its id. `rudder-cli validate` does not check the account: `account_id: acc123` passes offline. `rudder-cli data-graphs validate` and `apply` send it to the API.
 
 **The authoritative lookup is the CLI:**
 
 ```bash
-# --json is required in agent/non-interactive contexts; the plain
-# table output needs a TTY and fails when piped.
+# --json prints one account object per line, which is easiest to parse.
+# Since 2.1.0 the plain table also works without a terminal.
 rudder-cli workspace accounts list --category source --json
 ```
 
-Each line is an account object. Use the **`id`** field as `account_id`; use `name` and `options` (`account`, `dbname`, `warehouse`, `schema`) to pick the right one when several accounts exist. `--category source` lists exactly the RETL-source warehouse accounts that are valid for a Data Graph; drop the filter or use `--type snowflake|databricks|...` to widen.
+Each line is an account object with `id`, `name`, `definition` (`type`, `category`, `name`), `externalId`, `managed`, `options` and timestamps. Use the **`id`** field as `account_id`; use `name` and `options` (`account`, `dbname`, `warehouse`, `schema`) to pick the right one when several accounts exist. The `--category` and `--type` filters match `definition.category` and `definition.type` as exact, case-sensitive strings, and the values come from the server. Read one unfiltered `--json` line first to see the real values, then filter. The skill expects `--category source` to list the RETL-source warehouse accounts, but confirm that on the first line you read.
 
 **Why the CLI and not the MCP:** `rudder-mcp` can only locate accounts reachable through a **RETL source or a destination**. Accounts created through the **Data Graph UI** or a standalone **warehouse connection** are invisible to the MCP — but they *do* appear in `rudder-cli workspace accounts list`. When the MCP cannot surface the account, fall back to the CLI (or accept an `account_id` the user states explicitly).
 
@@ -253,10 +270,13 @@ Specifics beat abstract feature lists. Name the first two or three audiences the
 
 Before handing the YAML to the customer:
 
-1. **Validate** — run the YAML through `rudder-cli` or import it into the visual builder preview.
-2. **If you cannot validate, label the output clearly as an unvalidated draft.** Do not call it ready-to-use unless a validation step actually happened.
+1. **Validate** in two steps. `rudder-cli validate -l ./` checks the spec offline: required fields, 3-part table names, cardinality rules, unique names. `rudder-cli data-graphs validate --all` checks tables, columns and join keys against the warehouse and needs a login. Exit code 2 from `validate` means fix the YAML. Or import the YAML into the visual builder preview.
+2. **If you cannot validate, label the output clearly as an unvalidated draft.** Do not call it ready-to-use unless a validation step actually happened. State which of the two commands ran.
 3. **Confirm every join key with the customer.** Inferred joins are guesses. A wrong join key produces audiences that silently return the wrong population.
 4. **Flag assumptions explicitly.** Any inferred cardinality, guessed account id, unresolved type, or event-timestamp assumption should be called out in the handoff note.
+5. **Apply with `--confirm=false`.** `rudder-cli apply` asks for confirmation. In a non-interactive shell it prints the plan, applies nothing and exits 0. Run `rudder-cli apply --dry-run -l ./`, show the plan to the user, then `rudder-cli apply -l ./ --confirm=false` after the user approves.
+
+Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 API rejected the request or was unreachable.
 
 ---
 
