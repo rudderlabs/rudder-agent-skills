@@ -89,7 +89,7 @@ happens to be on is exactly the failure the provenance record exists to catch.
 One command per platform, one output directory each, all from the same catalog commit:
 
 ```bash
-for p in typescript kotlin swift; do
+for p in typescript kotlin swift go; do
   rudder-cli typer generate --local --location "$CATALOG_PATH" \
     --tracking-plan-id storefront --platform "$p" --output "clients/$p"
 done
@@ -121,6 +121,22 @@ the client are in this PR's diff, so the paths that would make the client stale 
 exactly the ones listed. The check becomes "does the committed client match the catalog
 *in this PR*", which also removes the merge-order problem — both sides land in one
 commit.
+
+## Catalog not in the repo: use a snapshot
+
+If the repo that builds the client does not hold the catalog, and you would rather not
+check out a second repo in every job, save the plan once and generate from the file.
+`typer snapshot` (rudder-cli 1.1.0 and later) writes a remote tracking plan to a file. It
+is the only step that needs credentials.
+
+```bash
+rudder-cli typer snapshot --tracking-plan-id <id> -o tracking-plan.snapshot.json
+rudder-cli typer generate --snapshot tracking-plan.snapshot.json --platform typescript -o src/analytics/generated
+```
+
+Run the first command where a token is available, commit or publish the file, and run the
+second anywhere. It needs no token and makes no API calls. `--snapshot` cannot combine
+with `--local` or `--tracking-plan-id`.
 
 ## Do not
 

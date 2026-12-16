@@ -1,6 +1,6 @@
 ---
 name: rudder-typer-workflow
-description: Generates a type-safe analytics client (TypeScript, Kotlin, Swift) from a RudderStack tracking plan, including the offline `--local` flow needing no workspace, apply or auth. Use when generating typed tracking code, wiring a generated client into an app, or setting up the catalog-to-code loop.
+description: Generates a type-safe analytics client (TypeScript, Kotlin, Swift, Go) from a RudderStack tracking plan, including the offline `--local` flow needing no workspace, apply or auth. Use when generating typed tracking code, wiring a generated client into an app, or setting up the catalog-to-code loop.
 allowed-tools: "Bash(rudder-cli *), Read, Write, Edit"
 ---
 
@@ -17,12 +17,13 @@ A complete runnable app around them — catalog, call sites, tests — lives at
 [`examples/instrumentation-e2e/`](https://github.com/rudderlabs/rudder-agent-skills/tree/main/examples/instrumentation-e2e), which is in the repo but is *not* installed
 alongside the skill.
 
-## Two ways to generate
+## Ways to generate
 
 | | Reads from | Needs auth/network | Use for |
 | --- | --- | --- | --- |
 | `--local` | tracking plan YAML on disk | no | the design loop, CI, monorepos with the catalog in-repo or a sibling checkout |
 | default | the tracking plan in your workspace | yes | generating against a plan you did not author, or one that only exists remotely |
+| `--snapshot` | a file saved by `typer snapshot` | only to write the snapshot | CI and builds where the repo does not hold the catalog |
 
 `--local` is what makes the loop short. Generation publishes nothing, so reshaping an
 event and regenerating costs a second and mutates no shared state. The remote flow
@@ -64,12 +65,19 @@ else; older versions generate a client with a different constructor (see
 
 ## Commands
 
-There are exactly two subcommands.
+There are three subcommands.
 
 ```bash
-rudder-cli typer generate --platform <typescript|kotlin|swift> [flags]
-rudder-cli typer options  --platform <typescript|kotlin|swift>
+rudder-cli typer generate --platform <typescript|kotlin|swift|go> [flags]
+rudder-cli typer options  --platform <typescript|kotlin|swift|go>
+rudder-cli typer snapshot --tracking-plan-id <id> -o tracking-plan.snapshot.json
 ```
+
+`snapshot` (rudder-cli 1.1.0 and later) saves a remote tracking plan to a file. That
+needs an authenticated workspace once. `typer generate --snapshot <file>` then generates
+from the file with no login and no network call, so it is the fit for CI when the build repo
+does not hold the catalog and you do not want a second checkout. Go generation arrived
+in 1.4.0.
 
 There is **no `typer init`**, no `ruddertyper.yml` and no `--verbose`. Code generation
 is configured entirely by flags. (`typer init` prints help and exits **0** rather than
@@ -81,10 +89,13 @@ codegen config. Same spelling, different flag.
 
 | Flag | Notes |
 | --- | --- |
-| `--platform` | **required** — `typescript`, `kotlin` or `swift` |
+| `--platform` | **required**: `typescript`, `kotlin`, `swift` or `go` |
 | `--local` | read specs from disk instead of the workspace |
 | `-l`, `--location` | project directory or spec file for `--local` (default `.`) |
 | `--tracking-plan-id` | the workspace plan ID; with `--local`, the plan's `spec.id`. Optional when the project has exactly one plan — with more, the CLI lists the available IDs |
+| `--tracking-plan-version` | remote only: generate a specific plan version instead of the latest (1.1.0) |
+| `--snapshot` | generate from a file written by `typer snapshot`: no auth, no network (1.1.0) |
+| `--strict` | fail without writing files when an event is skipped (2.0.0) |
 | `-o`, `--output` | output directory (default `.`) |
 | `--option k=v` | platform option, repeatable — run `typer options` for the list |
 
@@ -98,10 +109,20 @@ rudder-cli typer generate \
     --option outputFileName=index.ts
 ```
 
-Platform options are few and real: `outputFileName` on all three, plus `packageName`
-and `composeImmutable` on Kotlin. See `references/platforms.md` for output shapes and
-SDK wiring per platform, and `references/ci-cd-integration.md` for the drift check,
-pre-commit hook and multi-platform layouts.
+Combinations the CLI refuses, with the messages it prints:
+
+| Command | Error |
+| --- | --- |
+| `--local` with `--snapshot` | `--local and --snapshot cannot be used together` |
+| `--snapshot` with `--tracking-plan-id` | `--tracking-plan-id does not apply with --snapshot` |
+| `--tracking-plan-version` with `--local` or `--snapshot` | `--tracking-plan-version only applies when generating from the remote workspace` |
+| a negative `--tracking-plan-version` | `--tracking-plan-version must not be negative` |
+
+Platform options differ per platform: `outputFileName` on all four, `packageName` on
+Kotlin and Go, and `emit` (`all` or `common`) and `composeImmutable` on Kotlin. An option
+the platform lacks fails the run. See `references/platforms.md` for the options table,
+output shapes and SDK wiring per platform, and `references/ci-cd-integration.md` for the
+drift check, pre-commit hook and multi-platform layouts.
 
 ## The loop
 
@@ -145,15 +166,15 @@ from colliding with the SDK's own `page` method.
 **Not every event type exists on every platform**, and a rule of a type the platform
 does not support is *not* an error:
 
-| Event type | TypeScript | Kotlin | Swift |
-| --- | :-: | :-: | :-: |
-| `track`, `identify`, `group` | ✅ | ✅ | ✅ |
-| `page` | ✅ | — | — |
-| `screen` | — | ✅ | ✅ |
+| Event type | TypeScript | Kotlin | Swift | Go |
+| --- | :-: | :-: | :-: | :-: |
+| `track`, `identify`, `group` | ✅ | ✅ | ✅ | ✅ |
+| `page` | ✅ | — | — | ✅ |
+| `screen` | — | ✅ | ✅ | ✅ |
 
-This mirrors the platforms, not the generator: a screen impression on web is a **page**
-call, and the same impression in a mobile app is a **screen** call. `page` is
-web-only; `screen` is mobile-only.
+For TypeScript, Kotlin and Swift this mirrors the platforms, not the generator: a screen
+impression on web is a **page** call, and the same impression in a mobile app is a
+**screen** call. `page` is web-only; `screen` is mobile-only. Go generates both.
 
 It matters because **one tracking plan is routinely attached to both a web and a mobile
 source.** A plan carrying both impression types is correct — each platform's client
@@ -255,7 +276,7 @@ and still validates every kind.
 | --- | --- |
 | `--local is experimental; enable it by setting both …` | rudder-cli 0.24.0 or earlier — upgrade to 0.25.0+, or set both flags |
 | `required flag(s) "platform" not set` | `--platform` omitted. `--help` advertises `(default "kotlin")`, but the flag is still required |
-| `unsupported platform: …` | `--platform` given an invalid value — use `typescript`, `kotlin` or `swift` |
+| `unsupported platform: …` | `--platform` given an invalid value. The message lists the supported ones: `go, kotlin, swift, typescript` |
 | `multiple tracking plans found, specify --tracking-plan-id` | pass the plan's `spec.id`; the error lists the available ones |
 | `'kind' must be one of [...]` | the project holds a kind generation does not own, on a CLI older than 0.21.0 — upgrade |
 | `cross-device link` on generate | repo on a different volume than `/tmp` on a CLI older than 0.22.0 — set `TMPDIR` beside the repo |
