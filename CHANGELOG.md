@@ -13,8 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `track` / `identify` / `group` generate everywhere, but TypeScript has no `screen`
   (analytics-js has no `screen()` API) and Swift has no `page`. An unsupported rule is
   skipped with a warning on **stdout** and **exit 0** — so a plan serving a web and an
-  iOS client can go green with a method missing. `tp-sync.sh` now treats any generator
-  warning as fatal instead of redirecting it to `/dev/null`.
+  iOS client can go green with a method missing. `tp-sync.sh` now passes `--strict` on
+  rudder-cli 2.0.0 and later, and treats any generator warning as fatal on older
+  versions, instead of redirecting it to `/dev/null`.
 - **The artifacts the skill says to copy now ship with it.** `tp-sync.sh`, `client.ts`
   and `typed-client-drift.yml` live in the skill's `references/`, so `npx skills add`
   delivers them; `examples/` is not installed alongside a skill. CI `cmp`s the copies.
@@ -39,7 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out with the fiction around it.
 - **`--check` accepted any CLI ≥ 0.22.0** while the committed client encodes an exact
   version, so a permitted-but-different CLI reported a false diff and advised a commit
-  that breaks pinned CI. It now asserts the exact pin and says so.
+  that breaks pinned CI. It now ignores the version stamp in the generated header and
+  names both CLI versions when a real drift fails.
 - **`SOURCE.md` claimed `clean` when there was no git checkout at all** — provenance a
   reviewer reads as evidence. Reports `UNKNOWN` instead.
 - **README Step 5 did not compile**: `@/analytics` (no such alias) and `analytics` /
@@ -67,8 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hand-writing types to mirror a tracking plan, when TypeScript has been a generated
   platform; it omitted `--platform`, which is required, so every command in it would
   have failed; and it put `rudder-cli apply` inside the iteration loop, mutating a
-  live workspace on every turn. Now covers the offline `--local` flow, its two-gate
-  experimental setup, the real flag and option sets, the resolver-only constructor,
+  live workspace on every turn. Now covers the offline `--local` flow, the
+  experimental setup that rudder-cli 0.24.0 and earlier needed, the real flag and option sets, the resolver-only constructor,
   and the provenance/drift discipline a committed client needs. Adds
   `references/platforms.md` (per-platform output, verified against generator output)
   and rewrites `references/ci-cd-integration.md`, which carried the same phantom
