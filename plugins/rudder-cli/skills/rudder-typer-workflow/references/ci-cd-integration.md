@@ -29,26 +29,31 @@ through `npm run tp:check`, which carries the guard itself:
   mechanical rather than advisory.
 - **A pinned CLI version.** Generator output can change between releases, so an unpinned
   CLI can turn a release into a diff that looks like drift and isn't.
-- **A `Warning:` guard** wherever a workflow calls the generator *directly* rather than
-  through `tp-sync.sh`. An unsupported event type is skipped with a warning on stdout and
-  exit 0, so an unguarded step goes green with a method missing. Grep for the bare
-  `Warning:` prefix, not the whole sentence — Kotlin spells the message differently from
-  TypeScript and Swift, so a tighter pattern stops catching one of them.
+- **`--strict`** wherever a workflow calls the generator *directly* rather than through
+  `tp-sync.sh` (rudder-cli 2.0.0 and later). An unsupported event type is skipped with a
+  warning on stdout, and without `--strict` the exit code is 0, so an unguarded step goes
+  green with a method missing. With `--strict` the run exits 1 and writes no files. On a
+  CLI older than 2.0.0, grep the output for the bare `Warning:` prefix and fail on it. Do not
+  match the whole sentence, because Kotlin spells the message differently from TypeScript
+  and Swift and a tighter pattern stops catching one of them.
 
 
 `tp:check` regenerates into a temp directory and diffs. The whole implementation:
 
 ```bash
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-rudder-cli typer generate --local --location "$CATALOG_PATH" \
+rudder-cli typer generate --local --strict --location "$CATALOG_PATH" \
     --tracking-plan-id "$TRACKING_PLAN_ID" --platform typescript \
     --output "$tmp" --option outputFileName=index.ts
 diff -u src/analytics/generated/index.ts "$tmp/index.ts" \
   || { echo "run 'npm run tp:sync' and commit the result" >&2; exit 1; }
 ```
 
-See `examples/instrumentation-e2e/app/scripts/tp-sync.sh` for the version floor and
-provenance-writing around it.
+The snippet assumes rudder-cli 2.0.0 or later for `--strict`, and it compares the version
+stamp in the header too, so it needs the release that generated the committed client.
+`tp-sync.sh` blanks the stamp first. See
+`examples/instrumentation-e2e/app/scripts/tp-sync.sh` for the version floor, the
+fallback for older CLIs, and the provenance-writing around it.
 
 ### What it catches
 

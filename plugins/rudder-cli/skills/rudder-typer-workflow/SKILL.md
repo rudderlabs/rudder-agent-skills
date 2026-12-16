@@ -181,10 +181,19 @@ source.** A plan carrying both impression types is correct — each platform's c
 takes the half that applies to it. What is not correct is a plan carrying only `page`
 and a mobile client generated from it, which loses the impression event entirely.
 
-That loss is silent. At 0.25.1 a `screen` rule generating for TypeScript prints
-`Warning: unsupported event type "screen", skipping` **on stdout** and exits **0**; the
-method is simply absent. Redirecting stdout in a sync script throws away the only
-signal — fail on `Warning:` instead.
+That loss is silent unless you ask for an error. A `screen` rule generating for
+TypeScript prints `Warning: unsupported event type "screen", skipping` **on stdout** and
+exits **0**; the method is simply absent. Pass **`--strict`** (rudder-cli 2.0.0 and later)
+and the same run ends with `Error: --strict: 1 event(s) skipped, no files written; see the
+warnings above`, exit code 1, and nothing written to the output directory. Use it in every
+sync script and CI job.
+
+On a CLI older than 2.0.0 there is no such flag. Redirecting stdout throws away the only
+signal, so capture the output and fail on `Warning:` instead. `references/tp-sync.sh` does
+both: `--strict` when the CLI supports it, the grep otherwise.
+
+Go is the exception to the table: it generates `Page` and `Screen` for both kinds of rule
+and prints no warning.
 
 Custom types become named unions/enums shared across events; a property's `enum`
 becomes a union scoped to that property. Optional plan properties become optional
