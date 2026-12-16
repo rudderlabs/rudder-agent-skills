@@ -202,7 +202,7 @@ tracking-plans/
 └── internal-tools.yaml
 ```
 
-Each tracking plan in its own file for clear git history and code review. `validate` loads every YAML file under the location, so the layout is a convention.
+Each tracking plan in its own file for clear git history and code review. `validate` loads every YAML file under the location, so the layout is a convention. Keep the plan in its own file. If you put several documents in one file, list the events before the plan that references them, because a reference to a later document fails with `looking up event: <id> failed` (DEX-1319).
 
 ## Workflow: Creating a New Tracking Plan
 

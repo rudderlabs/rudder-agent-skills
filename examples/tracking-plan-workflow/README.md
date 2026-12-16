@@ -215,6 +215,8 @@ rudder-cli apply --dry-run -l ./
 rudder-cli apply -l ./
 ```
 
+Without a terminal (CI, an agent shell), `apply` asks nothing, applies nothing and exits 0 unless you pass `--confirm=false`.
+
 ## Generating Code From These Specs
 
 RudderTyper can generate a client straight from this directory, without applying

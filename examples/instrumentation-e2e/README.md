@@ -477,6 +477,8 @@ rudder-cli apply --dry-run -l ./
 rudder-cli apply -l ./
 ```
 
+Without a terminal (CI, an agent shell), `apply` asks nothing, applies nothing and exits 0 unless you pass `--confirm=false`.
+
 **Keep `apply` out of your development loop.** It mutates a shared workspace, and you do not
 need it to generate code or to iterate on a shape. It belongs in a deploy job on the catalog
 repository, after merge.
