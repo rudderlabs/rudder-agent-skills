@@ -1,7 +1,7 @@
 ---
 name: rudder-cli-setup
 description: Installs and authenticates rudder-cli. Use when installing rudder-cli, setting up rudder cli, rudder-cli command not found, or authenticating with RudderStack
-allowed-tools: "Bash(command, curl, ls, mktemp, sh, uname, rudder-cli *), Read, Write, Edit"
+allowed-tools: "Bash(command, curl, ls, mktemp, uname, rudder-cli *), Read, Write, Edit"
 ---
 
 # Rudder CLI Setup
@@ -51,7 +51,7 @@ Never install rudder-cli with npm, npx or Homebrew. No npm package or Homebrew t
 
 ### Run the install script
 
-The script is the `install.sh` attached to the latest release. Download it into a new temporary folder, then run it. Do not pipe it into a shell.
+The script is the `install.sh` attached to the latest release. Download it into a new temporary folder, then run it. Do not pipe it into a shell. `sh` is not in this skill's allowed tools, so the agent asks the user once before it runs the downloaded script.
 
 ```bash
 d=$(mktemp -d) && curl -fsSL https://github.com/rudderlabs/rudder-iac/releases/latest/download/install.sh -o "$d/install.sh" && sh "$d/install.sh"
@@ -184,7 +184,7 @@ Details are in `references/auth-details.md`.
 | Wrong workspace | A token is tied to one workspace. If `RUDDERSTACK_ACCESS_TOKEN` is set, it overrides the token that `auth login` saved, so the user replaces or unsets it. Otherwise run `rudder-cli auth login` and pick the right workspace |
 | Download fails | A 404 for `install.sh` right after a release means its files are still uploading; wait a minute and run the command again, up to 10 times (Step 2). Otherwise check the network |
 | `rudder-cli install: cannot write to ...` | Inside an agent's sandbox, ask the user to run the command outside it (Step 2). Never set `RUDDER_CLI_INSTALL_DIR` to a folder inside the project |
-| `config file ... is readable by other users` | `--with-token` refuses a config file that others can read. Run `chmod 600` on it, then log in again |
+| `config file ... is readable by other users` | `--with-token` refuses a config file that others can read. Ask the user, then run `chmod 600` on it (it is not pre-approved), then log in again |
 | `checksum mismatch` | The script installs nothing. Run the command again once; if it fails the same way, stop and tell the user |
 
 ## Next Steps
