@@ -62,8 +62,13 @@ jobs:
         env:
           RUDDER_CLI_VERSION: 2.1.0
         run: |
-          curl -fsSL "https://github.com/rudderlabs/rudder-iac/releases/download/v${RUDDER_CLI_VERSION}/rudder-cli_Linux_x86_64.tar.gz" \
-            | tar -xz -C /usr/local/bin rudder-cli
+          cd "$(mktemp -d)"
+          base="https://github.com/rudderlabs/rudder-iac/releases/download/v${RUDDER_CLI_VERSION}"
+          curl -fsSLO "$base/rudder-cli_Linux_x86_64.tar.gz"
+          # Verify the download against the release's checksum file before it goes on the PATH.
+          curl -fsSL "$base/rudder-cli_${RUDDER_CLI_VERSION}_checksums.txt" \
+            | grep ' rudder-cli_Linux_x86_64.tar.gz$' | sha256sum -c -
+          sudo tar -xzf rudder-cli_Linux_x86_64.tar.gz -C /usr/local/bin rudder-cli
           rudder-cli --version
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
