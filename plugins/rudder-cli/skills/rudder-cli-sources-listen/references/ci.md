@@ -55,7 +55,8 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 const file = process.env.EVENTS ?? 'events.ndjson';
-const lines = () => readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+const lines = () => readFileSync(file, 'utf8').split('\n').filter(Boolean)
+  .flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
 const named = (name: string) => lines().filter(e => e.event === name);
 
 test('a purchase sends Order Completed once, with a numeric total', async ({ page }) => {
@@ -67,7 +68,7 @@ test('a purchase sends Order Completed once, with a numeric total', async ({ pag
 });
 ```
 
-The file only grows, so count from the length before the action. A line that is half written fails `JSON.parse` only while the listener writes it, and `expect.poll` retries. For parallel workers, give each test its own `anonymousId` and filter on it.
+The file only grows, so count from the length before the action. A line that is half written fails `JSON.parse` only while the listener writes it. `lines()` skips it, and `expect.poll` retries. For parallel workers, give each test its own `anonymousId` and filter on it.
 
 ## Docker
 
