@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`rudder-cli` 0.0.10 / `rudder-cli-workflow`.** Two new references cover what the
+  skills left out for rudder-cli 2.1.0. `accounts-and-destinations.md` has the
+  `account` kind with its fields per definition, adopting accounts made in the
+  dashboard, OAuth accounts and the experimental browser authorization, how a
+  destination names an account, and Google Pub/Sub `auth_method` with workload
+  identity, each with an example checked by `validate`. `workspace-commands.md` has the
+  `workspace` subcommands with their flags and `--json` shapes, the config file keys,
+  experimental flags and the rule that `RUDDERSTACK_CLI_EXPERIMENTAL` must be on before
+  any `RUDDERSTACK_X_*` variable works, and `import workspace --var-file` and `--merge`.
+
 - **`rudder-cli` 0.0.9 / `rudder-reverse-etl`.** New skill for reverse ETL with
   rudder-cli 2.1.0. It covers the `retl-source-sql-model`, `retl-source-table` and
   `retl-connections` specs with every field, the mapping flows, sync behaviours and

@@ -117,6 +117,7 @@ digraph workflow {
 | `rudder-cli destroy --dry-run` | List every CLI-managed resource in the workspace that `destroy` would delete | Only when the user asks to tear a workspace down |
 | `--var-file <name>.vars.yaml` | Resolve `{{ .NAME }}` references (repeatable; accepted by `validate` and `apply`) | Specs that reference variables or secrets |
 | `rudder-cli workspace accounts list --json` | List workspace accounts (warehouse/source/etc.) and their IDs | Resolving an `account_id`/`accountId` for a resource spec |
+| `rudder-cli workspace info`, `event-stream-sources list`, `retl-sources list`, `tracking-plans list` (each `--json`) | Show the workspace or list what it holds | Checking the target workspace or looking up ids. `references/workspace-commands.md` has the JSON shapes, the config file keys, experimental flags and `import workspace --var-file` and `--merge` |
 
 **Note:** `-l` (`--location`) is the project location. `validate`, `apply` and `transformations test` parse every `.yaml` and `.yml` file under it, including `.github/workflows/*.yml` and `node_modules/`, and fail with exit 2 on any file that is not a spec (`error[project/spec-syntax-parse-valid] ... field name not found in type specs.Spec`). `.json` files are ignored. Examples below use `-l ./` for a folder that holds only specs. At the root of an application repository, point `-l` at the spec folder instead, for example `-l rudder`. A missing folder exits 1. A folder with no specs validates with exit 0, so a wrong path looks like success.
 
@@ -151,6 +152,8 @@ rudder-cli workspace accounts list --category source --json
 # By engine
 rudder-cli workspace accounts list --type snowflake --json
 ```
+
+To write a `kind: account` spec, adopt an account made in the dashboard, set up an OAuth account, or configure a Google Pub/Sub destination (`auth_method`, workload identity), read `references/accounts-and-destinations.md`.
 
 **This is the authoritative way to discover account IDs** — including accounts created through the Data Graph UI or a warehouse connection, which are *not* discoverable via `rudder-mcp` (the MCP only surfaces accounts reachable through a rETL source or destination). When working without a rETL source yet (e.g. building a workspace from scratch), `rudder-cli workspace accounts list` is the fallback the agent must use.
 
