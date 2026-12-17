@@ -87,7 +87,7 @@ Tool: list_data_catalog_properties
 Check if property already exists
 ```
 
-**In the workspace, with the CLI:** `rudder-cli import workspace --location <new empty directory>` writes the workspace resources that no local spec manages yet into `<new empty directory>/imported/`. It calls the API, so it needs a login, and it skips resources that `rudder-cli` already manages. Do not point it at your project directory. Import refuses a project with pending changes and an existing `imported/` directory. See `rudder-import-and-evolve`.
+**In the workspace, with the CLI:** `rudder-cli import workspace --location <project directory>` writes the workspace resources that no local spec manages yet into `<project directory>/imported/`. It calls the API, so it needs a login, and it skips resources that `rudder-cli` already manages. Run it in the project directory, not an empty one: it compares the workspace with the local specs, so an empty directory makes every managed resource look removed and import refuses. Import also refuses a project with pending changes and an existing `imported/` directory. See `rudder-import-and-evolve`.
 
 ### Naming Convention Validation
 
@@ -172,7 +172,7 @@ spec:
         max_length: 50
 ```
 
-A property can take several types, such as a nullable string: `types: [string, null]` instead of `type`.
+A property can take several types, such as a nullable string: `types: [string, "null"]` instead of `type`. Quote `"null"`: a bare `null` is YAML nil, not the type name.
 
 ### Category Definition
 

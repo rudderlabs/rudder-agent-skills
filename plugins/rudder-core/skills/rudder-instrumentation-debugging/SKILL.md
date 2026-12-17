@@ -73,7 +73,7 @@ Other references report the rule and the file, for example `error[datacatalog/ev
 grep -rn "id: product" .
 
 # Search for the property
-grep -rn "product" --include=*.yaml .
+grep -rn "product" --include='*.yaml' .
 ```
 
 ### Error: Duplicate Resource Name
