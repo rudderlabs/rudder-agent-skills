@@ -532,17 +532,39 @@ Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authen
 
 ### Generate Type-Safe Code
 
-RudderTyper has no `init` step and no config file. `generate` reads the tracking plan from the YAML on disk with `--local`, or from the workspace with `--tracking-plan-id`:
+There is no `typer init` and no config file — code generation is all flags. Use
+`--local` to generate straight from the specs on disk, with no workspace, apply or
+auth involved:
 
 ```bash
-rudder-cli typer generate --local --location ./ --platform kotlin --output ./generated
+rudder-cli typer generate \
+    --local --location ./ \
+    --platform typescript \
+    --output ./src/analytics/generated
 ```
 
-`--platform` is required and takes `go`, `kotlin`, `swift` or `typescript`. With several tracking plans in the project, add `--tracking-plan-id <plan id>`. See the `rudder-typer-workflow` skill for the options and the shape of the generated client.
+`--platform` is required (`typescript`, `kotlin`, `swift` or `go`). With several tracking plans in the project, add `--tracking-plan-id <plan id>`. Requires rudder-cli
+>= 0.25.0, where `--local` went GA; on 0.24.0 and earlier it needs two feature flags.
+See the `rudder-typer-workflow` skill for those, the generated client's shape, and the
+provenance/CI discipline a committed client needs.
 
 ### Implement in Applications
 
-Use the generated client for type-safe tracking: one typed method per event, IDE autocomplete and compile-time validation of property names and enum values.
+Use generated code for type-safe tracking:
+
+```kotlin
+// Track methods are track-prefixed, and payloads are Track<Event>Properties.
+val analytics = RudderAnalytics(sdk)   // Kotlin takes the SDK instance
+
+analytics.trackProductViewed(
+    TrackProductViewedProperties(
+        productId = "shoes-001",
+        productName = "Running Shoes",
+        productPrice = 89.99,
+        productCategory = CustomTypeProductCategory.FOOTWEAR
+    )
+)
+```
 
 ## Credential Security
 

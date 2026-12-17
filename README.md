@@ -111,7 +111,7 @@ in other agents, an HTTP MCP server with that URL.
 |---|---|
 | `rudder-cli-workflow` | Iterating on RudderStack resources with validate → dry-run → apply |
 | `rudder-import-and-evolve` | Importing existing RudderStack resources to CLI management |
-| `rudder-typer-workflow` | Generating type-safe SDKs (Swift/Kotlin) from tracking plans |
+| `rudder-typer-workflow` | Generating type-safe clients (TypeScript, Kotlin, Swift and Go) from tracking plans, offline with `--local` |
 | `rudder-cli-sources-listen` | Capturing the events a running app sends and checking them locally |
 | `rudder-transformations` | Creating, editing, or managing transformations and libraries |
 | `rudder-reverse-etl` | Managing reverse ETL SQL models, table sources and connections; previewing and importing rETL sources |
@@ -160,7 +160,7 @@ flowchart TD
     catalog --> cli["rudder-cli-workflow<br/>validate &rarr; dry-run &rarr; apply"]
     evolve --> cli
     plans --> cli
-    cli --> typer["rudder-typer-workflow<br/>generate typed SDKs"]
+    cli --> typer["rudder-typer-workflow<br/>generate typed clients"]
     cli --> transform["rudder-transformations<br/>transform events"]
     cli --> retl["rudder-reverse-etl<br/>sync warehouse rows to destinations"]
     cli --> debug["rudder-instrumentation-debugging<br/>fix validation issues"]
@@ -207,7 +207,14 @@ After installing a plugin, run its setup skill to get started. Use `/rudder-envi
 
 ## Examples
 
-`examples/` contains worked end-to-end projects that demonstrate skills in action — the current example covers the transformations workflow.
+`examples/` contains worked end-to-end projects that demonstrate skills in action:
+
+| Example | What it shows |
+| --- | --- |
+| [`instrumentation-e2e/`](examples/instrumentation-e2e/) | A storefront app whose typed analytics client is generated from tracking-plan YAML on disk — the catalog-to-code loop, provenance, and a CI drift check |
+| [`tracking-plan-workflow/`](examples/tracking-plan-workflow/) | A data catalog and two tracking plans over the same events, one stricter than the other |
+| [`transformations-workflow/`](examples/transformations-workflow/) | Transformations and libraries with tests |
+| [`data-graph-workflow/`](examples/data-graph-workflow/) | Data graph specs |
 
 ## Contributing
 

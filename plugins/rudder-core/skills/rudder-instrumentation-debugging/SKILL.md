@@ -282,11 +282,15 @@ rudder-cli validate -l ./
 
 ### Machine-readable diagnostics
 
+`validate` has no verbose flag. Its flags are `--json` and `--var-file`.
+
 ```bash
 rudder-cli validate -l ./ --json
 ```
 
 A project that fails to load gives one diagnostic with `ruleId: project/load-failed` and no file or line.
+Prints `{"diagnostics": [...], "summary": {"errors": 0, "warnings": 0}}`, one entry per
+error or warning.
 
 ### Check Resource References
 
