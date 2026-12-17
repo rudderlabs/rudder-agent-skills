@@ -113,6 +113,7 @@ in other agents, an HTTP MCP server with that URL.
 | `rudder-import-and-evolve` | Importing existing RudderStack resources to CLI management |
 | `rudder-typer-workflow` | Generating type-safe SDKs (Swift/Kotlin) from tracking plans |
 | `rudder-transformations` | Creating, editing, or managing transformations and libraries |
+| `rudder-reverse-etl` | Managing reverse ETL SQL models, table sources and connections; previewing and importing rETL sources |
 | `rudder-cli-setup` | Installing and authenticating rudder-cli |
 
 ### `rudder-mcp`
@@ -160,6 +161,7 @@ flowchart TD
     plans --> cli
     cli --> typer["rudder-typer-workflow<br/>generate typed SDKs"]
     cli --> transform["rudder-transformations<br/>transform events"]
+    cli --> retl["rudder-reverse-etl<br/>sync warehouse rows to destinations"]
     cli --> debug["rudder-instrumentation-debugging<br/>fix validation issues"]
 ```
 
