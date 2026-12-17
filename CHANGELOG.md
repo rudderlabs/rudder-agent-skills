@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/validate-skill-yaml.py` and the `Skill YAML` workflow run every rudder/v1 YAML
+  block in `plugins/` through `rudder-cli validate` (DEX-1320).
+
 ### Fixed (review pass on #26)
 
 - **Platform event-type support was stated wrongly, and the error mode is silent.**
