@@ -80,60 +80,124 @@ Properties should match these exact values:
 
 ```yaml
 # Property using code's enum values
-version: "rudder/v1"
-kind: "property"
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: condition-properties
 spec:
-  name: "condition_group_type"
-  type: "string"
-  description: "Type of condition group in audience builder"
-  config:
-    enum:
-      - "and"       # Match code exactly
-      - "or"
-      - "audience"
+  properties:
+    - id: condition_group_type
+      name: condition_group_type
+      type: string
+      description: Type of condition group in audience builder
+      config:
+        enum:
+          - and       # Match code exactly
+          - or
+          - audience
 ```
 
 ### Phase 5: Complete YAML
 
+The remaining properties, the category, the events and the tracking plan rules. Events carry no property rules. The plan lists them.
+
+```yaml
+# properties/audience-properties.yaml
+version: rudder/v1
+kind: properties
+metadata:
+  name: audience-properties
+spec:
+  properties:
+    - id: audience_id
+      name: audience_id
+      type: string
+    - id: audience_name
+      name: audience_name
+      type: string
+    - id: condition_count
+      name: condition_count
+      type: integer
+    - id: template_id
+      name: template_id
+      type: string
+    - id: creation_method
+      name: creation_method
+      type: string
+    - id: error_code
+      name: error_code
+      type: string
+    - id: error_message
+      name: error_message
+      type: string
+```
+
+```yaml
+# categories/categories.yaml
+version: rudder/v1
+kind: categories
+metadata:
+  name: categories
+spec:
+  categories:
+    - id: audiences
+      name: Audiences
+```
+
 ```yaml
 # events/audiences.yaml
-version: "rudder/v1"
-kind: "event"
+version: rudder/v1
+kind: events
 metadata:
-  name: "events"
+  name: audience-events
 spec:
-  name: "Audience Created"
-  description: "User successfully created a new audience"
-  category: "urn:rudder:category/audiences"
-  rules:
-    - property: "urn:rudder:property/audience_id"
-      required: true
-    - property: "urn:rudder:property/audience_name"
-      required: true
-    - property: "urn:rudder:property/condition_count"
-      required: true
-    - property: "urn:rudder:property/condition_group_type"
-      required: true
-    - property: "urn:rudder:property/template_id"
-    - property: "urn:rudder:property/creation_method"
----
-version: "rudder/v1"
-kind: "event"
+  events:
+    - id: audience_created
+      name: Audience Created
+      event_type: track
+      description: User successfully created a new audience
+      category: "#category:audiences"
+    - id: audience_creation_failed
+      name: Audience Creation Failed
+      event_type: track
+      description: Audience creation failed due to error
+      category: "#category:audiences"
+```
+
+```yaml
+# tracking-plans/web-app.yaml
+version: rudder/v1
+kind: tracking-plan
 metadata:
-  name: "events"
+  name: web-app
 spec:
-  name: "Audience Creation Failed"
-  description: "Audience creation failed due to error"
-  category: "urn:rudder:category/audiences"
+  id: web_app
+  display_name: Web App Tracking Plan
   rules:
-    - property: "urn:rudder:property/error_code"
-      required: true
-    - property: "urn:rudder:property/error_message"
-      required: true
-    - property: "urn:rudder:property/audience_name"
-    - property: "urn:rudder:property/condition_count"
+    - id: audience_created_rule
+      type: event_rule
+      event: "#event:audience_created"
+      properties:
+        - property: "#property:audience_id"
+          required: true
+        - property: "#property:audience_name"
+          required: true
+        - property: "#property:condition_count"
+          required: true
+        - property: "#property:condition_group_type"
+          required: true
+        - property: "#property:template_id"
+        - property: "#property:creation_method"
+    - id: audience_creation_failed_rule
+      type: event_rule
+      event: "#event:audience_creation_failed"
+      properties:
+        - property: "#property:error_code"
+          required: true
+        - property: "#property:error_message"
+          required: true
+        - property: "#property:audience_name"
+        - property: "#property:condition_count"
 ```
 
 ---
@@ -178,30 +242,27 @@ interface TransformationTestResult {
 Properties should use these exact shapes:
 
 ```yaml
-version: "rudder/v1"
-kind: "property"
+version: rudder/v1
+kind: properties
 metadata:
-  name: "properties"
+  name: transformation-properties
 spec:
-  name: "transformation_language"
-  type: "string"
-  description: "Programming language of the transformation"
-  config:
-    enum:
-      - "javascript"
-      - "python"
----
-version: "rudder/v1"
-kind: "property"
-metadata:
-  name: "properties"
-spec:
-  name: "test_result"
-  type: "string"
-  description: "Result of transformation test"
-  config:
-    enum:
-      - "success"
-      - "failure"
-      - "timeout"
+  properties:
+    - id: transformation_language
+      name: transformation_language
+      type: string
+      description: Programming language of the transformation
+      config:
+        enum:
+          - javascript
+          - python
+    - id: test_result
+      name: test_result
+      type: string
+      description: Result of transformation test
+      config:
+        enum:
+          - success
+          - failure
+          - timeout
 ```
