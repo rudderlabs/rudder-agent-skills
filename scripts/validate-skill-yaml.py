@@ -12,17 +12,18 @@ Usage: validate-skill-yaml.py [--cli rudder-cli] [root ...]   (default root: plu
 """
 import argparse, json, os, pathlib, re, subprocess, sys, tempfile
 
+VERSION = re.compile(r"^\s*version:\s*[\"']?rudder/v1[\"']?\s*$", re.M)
 FENCE = re.compile(r"(<!-- skip-validate -->\n)?^```ya?ml\n(.*?)^```", re.S | re.M)
 
 
 def blocks(text):
-    return [b for skip, b in FENCE.findall(text) if not skip and "version: rudder/v1" in b]
+    return [b for skip, b in FENCE.findall(text) if not skip and VERSION.search(b)]
 
 
 # Some skill examples use destination types that register only behind these flags.
 ENV = {**os.environ, "RUDDERSTACK_CLI_EXPERIMENTAL": "true",
        "RUDDERSTACK_X_UNVERIFIED_DESTINATIONS": "true"}
-IGNORED = re.compile(r"not found in (the project|resource graph)|looking up|no such file")
+IGNORED = re.compile(r"not found in (the project|resource graph)|looking up|no such file|path does not exist")
 
 
 def validate(cli, block):
@@ -38,8 +39,8 @@ def validate(cli, block):
     try:
         diags = json.loads(r.stdout)["diagnostics"]
     except (ValueError, KeyError):
-        return [r.stdout.strip() or r.stderr.strip()] if r.returncode else []
-    return [f"{x['ruleId']}: {x['message']} (line {x['line']})" for x in diags
+        return ["validate printed no JSON diagnostics: " + (r.stdout + r.stderr).strip()]
+    return [f"{x['ruleId']}: {x['message']} (line {x.get('line', 0)})" for x in diags
             if x["severity"] == "error" and not IGNORED.search(x["message"])]
 
 
