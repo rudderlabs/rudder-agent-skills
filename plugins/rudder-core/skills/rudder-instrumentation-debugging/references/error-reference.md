@@ -105,7 +105,7 @@ Event names are **case-sensitive**:
 
 Debug: Check the tracking plan rule for the required properties:
 ```bash
-grep -n -A 20 "event: \"#event:order_completed\"" tracking-plans/
+grep -rn -A 20 "event: \"#event:order_completed\"" tracking-plans/
 ```
 
 ### Check Property Types
