@@ -34,6 +34,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-core` 0.0.18 / `rudder-setup`.** The skill matches rudder-cli 2.1.0.
+  `sources listen` needs no experimental variable, `workspace info` with no token
+  exits 3, and the skill branches on exit codes 2, 3 and 4 where it matched message
+  text. A new `references/cli-notes.md` covers `apply --json`, the write key in
+  `workspace event-stream-sources list --json`, `auth login --json`, the stderr
+  output and 5 minute limit of `auth login`, a Linux host with no keychain, the plain
+  text token that `--with-token` stores, EU routing, telemetry and
+  `RUDDERSTACK_CLI_DEVICE_NAME`. The upgrade prompt lists the 2.0.0 and 2.1.0 breaking
+  changes, and a source build that reports 0.0.0 is no longer told to upgrade.
+  `NAME: ""` fails validation on a required secret, a `RUDDER_<NAME>` variable does
+  not rescue an empty var-file line, and `unique`, `onlyForSourceTypes` and the extra
+  `docs destination` fields are described.
+
 - **`rudder-cli` 0.0.8 / `rudder-cli-setup`, `rudder-cli-workflow`, `rudder-transformations`, README.**
   The skills match rudder-cli 2.1.0. `rudder-cli-workflow` drops `validate --verbose`,
   uses the real error text, lists `apply --json`, `validate --json`, `destroy` and the
