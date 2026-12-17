@@ -8,5 +8,13 @@
   "homepage": "https://www.rudderstack.com/",
   "repository": "https://github.com/rudderlabs/rudder-agent-skills",
   "license": "MIT",
-  "keywords": ["rudderstack", "instrumentation", "tracking-plan", "data-catalog", "data-graph", "destination-debugging", "tracking-review"]
+  "keywords": [
+    "rudderstack",
+    "instrumentation",
+    "tracking-plan",
+    "data-catalog",
+    "data-graph",
+    "destination-debugging",
+    "tracking-review"
+  ]
 }

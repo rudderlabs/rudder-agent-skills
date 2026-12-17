@@ -112,6 +112,7 @@ in other agents, an HTTP MCP server with that URL.
 | `rudder-cli-workflow` | Iterating on RudderStack resources with validate → dry-run → apply |
 | `rudder-import-and-evolve` | Importing existing RudderStack resources to CLI management |
 | `rudder-typer-workflow` | Generating type-safe SDKs (Swift/Kotlin) from tracking plans |
+| `rudder-cli-sources-listen` | Capturing the events a running app sends and checking them locally |
 | `rudder-transformations` | Creating, editing, or managing transformations and libraries |
 | `rudder-reverse-etl` | Managing reverse ETL SQL models, table sources and connections; previewing and importing rETL sources |
 | `rudder-cli-setup` | Installing and authenticating rudder-cli |
@@ -163,6 +164,7 @@ flowchart TD
     cli --> transform["rudder-transformations<br/>transform events"]
     cli --> retl["rudder-reverse-etl<br/>sync warehouse rows to destinations"]
     cli --> debug["rudder-instrumentation-debugging<br/>fix validation issues"]
+    cli --> listen["rudder-cli-sources-listen<br/>verify events locally"]
 ```
 
 ## Directory structure
