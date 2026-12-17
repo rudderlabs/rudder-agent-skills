@@ -1,7 +1,7 @@
 ---
 name: rudder-cli-sources-listen
 description: Captures the events a running app sends with rudder-cli sources listen and checks them locally with grep and jq. Use when verifying tracking calls before deploy, testing instrumentation in CI, or when an SDK sends nothing.
-allowed-tools: "Bash(rudder-cli *, jq *, grep *, curl *, kill *, sleep *, seq *, cat *, tail *, mktemp *, wc *, head *, sort *, uniq *), Read"
+allowed-tools: "Bash(rudder-cli *), Bash(jq *), Bash(grep *), Bash(sleep *), Bash(seq *), Bash(mktemp *), Bash(wc *), Bash(head *), Bash(tail *), Bash(sort *), Bash(uniq *), Read"
 ---
 
 # Verify App Events Locally with `rudder-cli sources listen`
@@ -35,7 +35,7 @@ A request to any other path prints nothing on either stream. A path the listener
 
 ## The Loop
 
-`sources listen` is a foreground server. It runs until it gets a signal. Put it in the background with `&`, send stdout and stderr to files, and `kill` it at the end.
+`sources listen` is a foreground server. It runs until it gets a signal. Put it in the background with `&`, send stdout and stderr to files, and `kill` it at the end. `kill`, `curl` and `cat` are not in this skill's allowed tools, so the agent asks before each one.
 
 ```bash
 d=$(mktemp -d)
