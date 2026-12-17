@@ -220,7 +220,8 @@ rudder-cli import workspace --location ./my-project
 # Import again with secrets already in a var file
 rudder-cli import workspace --location ./my-project --var-file ./secrets.vars.yaml
 
-# Validate imported files, with secrets
+# Validate imported files, with secrets (run the rest from the project directory)
+cd ./my-project
 rudder-cli validate -l ./ --var-file imported/secrets.vars.yaml
 
 # Preview changes
