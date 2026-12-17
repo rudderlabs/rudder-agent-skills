@@ -561,7 +561,7 @@ rudder-cli apply --dry-run -l ./
 rudder-cli apply -l ./ --confirm=false   # after the user approves the dry run
 
 # 2. Switch to the staging workspace, copy to staging, apply
-cp -r data-catalog tracking-plans ../staging/
+cp -r data-catalog tracking-plans ../staging/   # overwrites files of the same name
 cd ../staging
 rudder-cli workspace info --json   # workspaceID must be the staging workspace
 rudder-cli apply --dry-run -l ./
@@ -574,5 +574,7 @@ rudder-cli workspace info --json   # workspaceID must be the production workspac
 rudder-cli apply --dry-run -l ./
 rudder-cli apply -l ./ --confirm=false   # after the user approves the dry run
 ```
+
+`cp -r` overwrites files of the same name in the target and keeps the rest. If the staging or production directory was imported earlier, the copy replaces its specs, including their `metadata.import` entries. Read the target's dry run before you approve it: resources that no spec names any more show as removed, and copied specs with new ids show as new.
 
 Import writes into `imported/` (for example `imported/data-catalog/` and `imported/data-catalog/trackingplans/`). Move the files out of `imported/` into your own layout before you copy them between workspaces.
