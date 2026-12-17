@@ -17,6 +17,8 @@ python3 scripts/review-skills.py .          # warnings allowed
 python3 scripts/review-skills.py . --strict # warnings are errors
 ```
 
+CI also runs every `version: rudder/v1` YAML block in `plugins/` through `rudder-cli validate`. Run it locally with `python3 scripts/validate-skill-yaml.py`. A block that is a fragment can leave references undefined. A deliberately wrong example opts out with `<!-- skip-validate -->` on the line before its fence.
+
 ## Where a new skill belongs
 
 The marketplace ships six plugins. A new skill goes into exactly one:

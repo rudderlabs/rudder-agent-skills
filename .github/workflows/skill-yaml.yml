@@ -1,0 +1,48 @@
+# The skills linter checks frontmatter, not the specs the skills teach. This runs every
+# rudder/v1 YAML block through `rudder-cli validate`, so a spec shape the CLI rejects
+# fails here instead of in an agent's session.
+name: Skill YAML
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'plugins/**/*.md'
+      - 'scripts/validate-skill-yaml.py'
+      - '.github/workflows/skill-yaml.yml'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  RUDDER_CLI_VERSION: 2.1.0
+
+jobs:
+  skill-yaml:
+    name: Skill YAML
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Install rudder-cli
+        run: |
+          cd "$(mktemp -d)"
+          base="https://github.com/rudderlabs/rudder-iac/releases/download/v${RUDDER_CLI_VERSION}"
+          curl -fsSLO "$base/rudder-cli_Linux_x86_64.tar.gz"
+          # Verify the download against the release's checksum file before it goes on the PATH.
+          curl -fsSL "$base/rudder-cli_${RUDDER_CLI_VERSION}_checksums.txt" \
+            | grep ' rudder-cli_Linux_x86_64.tar.gz$' | sha256sum -c -
+          sudo tar -xzf rudder-cli_Linux_x86_64.tar.gz -C /usr/local/bin rudder-cli
+          rudder-cli --version
+
+      - name: Validate the YAML blocks in the skills
+        run: python3 scripts/validate-skill-yaml.py plugins
