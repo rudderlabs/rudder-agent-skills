@@ -31,7 +31,7 @@ rudder-cli workspace info --json
 }
 ```
 
-**If NOT authenticated**, the command exits 3 with an error (see [Exit codes](#exit-codes)). rudder-cli reads the token from the `RUDDERSTACK_ACCESS_TOKEN` environment variable, from the keychain after a browser sign-in, or from the config file. When the variable is set, it wins over both.
+**If NOT authenticated**, the command exits 3 with an error (see [Exit codes](references/automation.md#exit-codes)). rudder-cli reads the token from the `RUDDERSTACK_ACCESS_TOKEN` environment variable, from the keychain after a browser sign-in, or from the config file. When the variable is set, it wins over both.
 
 Sign in as `rudder-cli-setup` says: browser sign-in with `rudder-cli auth login` (rudder-cli 2.0.0 or later), or `RUDDERSTACK_ACCESS_TOKEN` in CI. Never ask for a token in chat.
 
