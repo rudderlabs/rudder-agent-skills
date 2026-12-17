@@ -95,7 +95,7 @@ One command per platform, one output directory each, all from the same catalog c
 
 ```bash
 for p in typescript kotlin swift go; do
-  rudder-cli typer generate --local --location "$CATALOG_PATH" \
+  rudder-cli typer generate --local --strict --location "$CATALOG_PATH" \
     --tracking-plan-id storefront --platform "$p" --output "clients/$p"
 done
 ```

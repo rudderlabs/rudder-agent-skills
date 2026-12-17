@@ -381,8 +381,11 @@ Generate from the specs on disk — no workspace, no apply, no auth:
 rudder-cli typer generate \
     --local --location ./ \
     --platform typescript \
+    --option outputFileName=index.ts \
     --output ./src/analytics/generated
 ```
+
+Without `outputFileName=index.ts` the file is `RudderTyper.ts`, and `from './analytics/generated'` finds no module.
 
 The output is a `RudderTyper` class with `track`-prefixed methods and an interface per
 event, with your custom types as shared unions:
