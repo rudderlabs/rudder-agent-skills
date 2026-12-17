@@ -1,14 +1,14 @@
 # rudder-cli
 
-Skills for driving `rudder-cli` and `rudder-typer`: install and sign in, validate specs, preview with dry-run, apply changes, import existing resources into git, manage transformations, and generate typed tracking SDKs.
+Skills for driving `rudder-cli`: install and sign in, validate specs, preview with dry-run, apply changes, import existing resources into git, manage transformations, and generate typed tracking code with `rudder-cli typer`.
 
 ## What's included
 
 - `rudder-cli-setup`: Installs and authenticates rudder-cli.
 - `rudder-cli-workflow`: Validates, previews, and applies RudderStack resource changes via YAML specs.
 - `rudder-import-and-evolve`: Imports existing RudderStack workspace resources into YAML files for git-based management.
-- `rudder-transformations`: Creates and manages RudderStack transformations and libraries with local testing.
-- `rudder-typer-workflow`: Generates type-safe SDKs (Swift/Kotlin) from tracking plans with compile-time validation.
+- `rudder-transformations`: Creates and manages RudderStack transformations and libraries, and tests them against the workspace.
+- `rudder-typer-workflow`: Generates type-safe tracking code (Go, Kotlin, Swift or TypeScript) from tracking plans with `rudder-cli typer generate`.
 
 ## Install
 
