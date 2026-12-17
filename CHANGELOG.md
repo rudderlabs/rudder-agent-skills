@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-core` / `rudder-setup`.** The skill sets `RUDDERSTACK_CLI_SKILL=rudder-setup`
+  on every rudder-cli command it runs. rudder-cli 1.4.0 and later read the variable
+  (rudderlabs/rudder-iac#1054) and add the name to the usage telemetry and to the
+  User-Agent of API calls. An older rudder-cli ignores it, and one with telemetry
+  turned off sends neither.
+
 - **`rudder-core` 0.0.18 / `rudder-setup`.** The skill matches rudder-cli 2.1.0.
   `sources listen` needs no experimental variable, `workspace info` with no token
   exits 3, and the skill branches on exit codes 2, 3 and 4 where it matched message
