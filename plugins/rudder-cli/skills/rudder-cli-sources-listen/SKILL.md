@@ -1,7 +1,7 @@
 ---
 name: rudder-cli-sources-listen
 description: Captures the events a running app sends with rudder-cli sources listen and checks them locally with grep and jq. Use when verifying tracking calls before deploy, testing instrumentation in CI, or when an SDK sends nothing.
-allowed-tools: "Bash(rudder-cli *), Bash(jq *), Bash(grep *), Bash(sleep *), Bash(seq *), Bash(mktemp *), Bash(wc *), Bash(head *), Bash(tail *), Bash(sort *), Bash(uniq *), Read"
+allowed-tools: "Bash(rudder-cli *), Bash(jq *), Bash(grep *), Bash(sleep *), Bash(seq *), Bash(mktemp *), Bash(wc *), Bash(head *), Bash(tail *), Read"
 ---
 
 # Verify App Events Locally with `rudder-cli sources listen`
@@ -82,7 +82,7 @@ Some sandboxes stop background processes when a shell call returns. There, run t
 Work with the lines:
 
 - Each line is compact JSON, so `grep '"event":"X"'` matches with no spaces. Use `jq` when the key order or nesting matters.
-- `jq -s` makes one array. `wc -l` counts events. `jq -r '.event // .type' | sort | uniq -c` counts by name.
+- `jq -s` makes one array. `wc -l` counts events. `jq -r '.event // .type' | sort | uniq -c` counts by name. `sort` and `uniq` are not in the allowed tools, so the agent asks first.
 - `jq -e -s '[...] | length > 0 and all(.[]; ...)'` gives one result for every line. `all()` over zero lines is true, so keep the `length > 0` guard.
 - Values do not change: a string `"2"` stays a string.
 - For a quick look, pipe instead of using a file: `rudder-cli sources listen --port 4321 | grep '"event":"Order Completed"'`.
