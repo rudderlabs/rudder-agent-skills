@@ -90,8 +90,18 @@ Write every secret as a `'{{ .NAME }}'` reference. For other warehouses, use `ac
 | `object` | No | Destination object name for object mapping. Not empty, no leading or trailing whitespace. Cannot change after create |
 | `cursor_column` | No | Column for incremental reads. Only with `sync_behaviour: upsert`. Cannot change after create |
 | `sync_settings` | No | See below. Not allowed for `s3` sources |
+| `destination_config` | Per flow | From vNEXT. Names the target of a `customerio` or `customerio_audience` connection. See below. Cannot change after create |
 
 A column name (`from`, `cursor_column`, `name_column`) matches `^[A-Za-z_][\w$.]*$`.
+
+### destination_config
+
+From rudder-cli vNEXT. The destination-specific flow requires it, and no other flow accepts it. Each destination takes exactly one field:
+
+| Destination type | Field | Rules |
+|---|---|---|
+| `customerio_audience` | `audience_id` | Required. Positive integer, the id of an existing Customer.io manual segment. `object` is not allowed |
+| `customerio` | `object` | Required. Any Customer.io object name, not empty and without leading or trailing whitespace. `audience_id` is not allowed |
 
 ### Schedules
 
@@ -121,8 +131,9 @@ Leave out any field to keep its default. A block that spells out exactly the def
 | JSON mapper | Destination has no visual mapper v2 and `object` is absent | Absent | Each `to` is `user_id` or `anonymous_id` | Required; no `to` of `user_id` or `anonymous_id` | Allowed | `upsert`, `full` |
 | Object mapping | Destination supports the visual mapper and `object` is set | Required | Exactly one | No `to` of `user_id` or `context.externalId[0].id` | Rejected | `upsert`, `full` |
 | Visual mapper v2 | Destination declares visual mapper v2 | Rejected | One or more | Optional | Rejected | `mirror` possible |
+| Destination-specific (from vNEXT) | Destination is `customerio` or `customerio_audience` and `destination_config` is set | Rejected; `destination_config` names the target | `customerio_audience`: exactly one. Each `to` is a Customer.io field, with no reserved target | Optional | Rejected, and `cursor_column` is rejected too | `customerio_audience`: `mirror`. `customerio`: `upsert` or `mirror` |
 
-Setting `object` on a destination without the visual mapper is an error. Customer.io and Customer.io Audience destinations run a destination-specific flow, which the CLI refuses.
+Setting `object` on a destination without the visual mapper is an error. In rudder-cli 2.1.0, Customer.io and Customer.io Audience destinations run a destination-specific flow, which the CLI refuses. From vNEXT it supports the flow. A `customerio` connection with neither `destination_config` nor `object` is a legacy JSON mapper connection. The CLI imports and updates it but refuses to create one.
 
 ### Source warehouse limits
 
@@ -139,5 +150,5 @@ The accepted `sync_behaviour` is what the warehouse, the destination and the flo
 - The destination type must accept warehouse sources. Google Ads (`googleads`), for one, accepts web sources only.
 - The destination config must carry the keys a warehouse source needs. Facebook Pixel needs `access_token`, for example. `rudder-cli docs destination <type>` prints a type's keys and connection modes, offline.
 - A destination needs no `connection_mode.warehouse` entry for a rETL connection.
-- A destination receives from one rETL source, and not from an event stream source as well.
+- A destination receives from one rETL source, and not from an event stream source as well. From vNEXT, a `customerio` or `customerio_audience` destination may receive from several rETL sources, but still not from an event stream source.
 - A source and destination pair appears once across all connection files.

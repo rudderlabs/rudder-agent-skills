@@ -1,6 +1,6 @@
 # rETL examples (rudder-cli 2.1.0)
 
-Each block below passed `rudder-cli validate` with rudder-cli 2.1.0 and no experimental flag.
+Each block below passed `rudder-cli validate` with rudder-cli 2.1.0 and no experimental flag, except the Customer.io Audience project. That project needs rudder-cli vNEXT and the flags it names.
 
 ## End-to-end project
 
@@ -194,6 +194,120 @@ rudder-cli apply --dry-run -l ./ --var-file secrets.vars.yaml
 ```
 
 `apply` creates the account first, because both sources reference it, and connects the sources once both endpoints exist. The table preview resolves `#account:prod-postgres` against the workspace, so it fails until the account has been applied.
+
+## Customer.io Audience project
+
+From rudder-cli vNEXT. This project syncs one Postgres table into an existing Customer.io manual segment. Add it to the project above, which already holds the `prod-postgres` account. The `audience_id` is the id of an existing Customer.io manual segment. The CLI does not create the segment, so replace `12345` with the real id.
+
+`customerio_audience` is an unverified destination type. Every command that loads the project needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Version 2 and the account definition roll out per workspace. A workspace without access gets a 403 from the API on `apply`.
+
+```
+audience-project/
+  customerio-account.yaml
+  customerio-destination.yaml
+  audience-table.yaml
+  audience-connection.yaml
+  secrets.vars.yaml      # git-ignored
+```
+
+`customerio-account.yaml`. `apply` creates this account, and its two secrets show under "Always re-applied" in every dry run:
+
+```yaml
+version: rudder/v1
+kind: account
+metadata:
+  name: customerio-audience-account
+spec:
+  id: customerio-audience-account
+  name: Customer.io Audience (prod)
+  account_definition_name: DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY
+  config:
+    siteId: '{{ .CUSTOMERIO_SITE_ID }}'
+    region: US
+    apiKey: '{{ .CUSTOMERIO_TRACK_API_KEY }}'
+    appApiKey: '{{ .CUSTOMERIO_APP_API_KEY }}'
+```
+
+`customerio-destination.yaml`. Version 2 has no inline keys and no `region`:
+
+```yaml
+version: rudder/v1
+kind: destination
+metadata:
+  name: customerio-audience-prod
+spec:
+  id: customerio-audience-prod
+  display_name: Customer.io Audience Production
+  type: customerio_audience
+  enabled: true
+  definition_version: 2
+  config:
+    rudder_account_id: "#account:customerio-audience-account"
+    connection_mode:
+      warehouse: cloud
+```
+
+`audience-table.yaml`:
+
+```yaml
+version: rudder/v1
+kind: retl-source-table
+metadata:
+  name: audience-members-table
+spec:
+  id: audience-members-table
+  display_name: Audience Members
+  account: "#account:prod-postgres"
+  source_definition: postgres
+  primary_key: email
+  schema: analytics
+  table: audience_members
+```
+
+`audience-connection.yaml`:
+
+```yaml
+version: rudder/v1
+kind: retl-connections
+metadata:
+  name: audience-syncs
+spec:
+  connections:
+    - id: members-to-customerio-audience
+      source: "#retl-source-table:audience-members-table"
+      destination: "#destination:customerio-audience-prod"
+      config:
+        sync_behaviour: mirror
+        schedule:
+          type: basic
+          every_minutes: 30
+        identifiers:
+          - from: email
+            to: email
+        destination_config:
+          audience_id: 12345
+```
+
+`secrets.vars.yaml` gains three entries. The user fills in the values:
+
+```yaml
+# secrets.vars.yaml (git-ignored)
+CUSTOMERIO_SITE_ID: 'value-goes-here'
+CUSTOMERIO_TRACK_API_KEY: 'value-goes-here'
+CUSTOMERIO_APP_API_KEY: 'value-goes-here'
+```
+
+Check it offline, then plan:
+
+```bash
+export RUDDERSTACK_CLI_EXPERIMENTAL=true RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true
+rudder-cli validate -l ./ --var-file secrets.vars.yaml
+rudder-cli apply --dry-run -l ./ --var-file secrets.vars.yaml
+```
+
+`apply` creates the Customer.io account first, then the destination that references it, then the connection once the table source and destination both exist. Re-running `apply` changes nothing. A different `audience_id` is refused at plan time.
+
+To use version 1 instead, set `definition_version: 1`, drop `rudder_account_id` and the account spec, and give the destination `site_id`, `api_key`, `app_api_key` and `region`. `accounts-and-destinations.md` in `rudder-cli-workflow` has the details.
 
 ## What an imported SQL model looks like
 

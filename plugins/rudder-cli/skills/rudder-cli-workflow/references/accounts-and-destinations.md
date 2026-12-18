@@ -1,6 +1,6 @@
 # Accounts and destinations
 
-Read this when a spec needs a workspace account: a warehouse connection, an OAuth connection such as Google Ads, or a Google Pub/Sub destination. It covers rudder-cli 2.1.0. `rudder-cli-workflow` has the validate, dry-run and apply cycle and the rules for var files.
+Read this when a spec needs a workspace account: a warehouse connection, an OAuth connection such as Google Ads, a Customer.io Audience destination, or a Google Pub/Sub destination. It covers rudder-cli 2.1.0. A statement marked vNEXT needs the next release. `rudder-cli-workflow` has the validate, dry-run and apply cycle and the rules for var files.
 
 ## The account kind
 
@@ -28,6 +28,7 @@ Error: validating project: loading spec accounts/pg.yaml: extracting resources f
 | `SOURCE_SNOWFLAKE` | `account`, `dbname`, `warehouse`, `user`, `authenticationType`, plus the secret for the mode | `password`, `privateKey`, `privateKeyPassphrase` |
 | `SOURCE_BIGQUERY` | `project`, plus the keys for the mode | `credentials` |
 | `DESTINATION_GOOGLE_ADWORDS_OFFLINE_CONVERSIONS_OAUTH` | none, and `config` is refused | none |
+| `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` (from vNEXT) | `siteId`, `region`, `apiKey`, `appApiKey` | `apiKey`, `appApiKey` |
 
 Snowflake `authenticationType` is `keyPair` or `password`. `keyPair` requires `privateKey` and accepts `privateKeyPassphrase`. `password` requires `password`. The API rejects the other mode's secret, so leave it out.
 
@@ -158,11 +159,44 @@ Without `--write-spec`, run `import workspace` afterwards to write the spec. Eit
 
 `reauthorize` renews a revoked or expired grant. It takes one argument: `"#account:<id>"` (quote it, or the shell reads `#` as a comment), the bare spec id, or the remote account id. The remote account id stays the same, so no spec changes. Token refresh is automatic, and `apply` never needs it.
 
+## Customer.io Audience accounts (from vNEXT)
+
+A `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` account holds the site id, both API keys and the region of a Customer.io workspace. A version 2 `customerio_audience` destination points at it. Unlike an OAuth account, `apply` creates, updates and deletes this account from the spec, because its credentials sit in the account row. The spec needs no browser step and no adoption.
+
+```yaml
+version: rudder/v1
+kind: account
+metadata:
+  name: customerio-audience-account
+spec:
+  id: customerio-audience-account
+  name: Customer.io Audience (prod)
+  account_definition_name: DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY
+  config:
+    siteId: '{{ .CUSTOMERIO_SITE_ID }}'
+    region: US
+    apiKey: '{{ .CUSTOMERIO_TRACK_API_KEY }}'
+    appApiKey: '{{ .CUSTOMERIO_APP_API_KEY }}'
+```
+
+- All four keys are required, and the spelling is camelCase, not the destination spec's `site_id` and `app_api_key`. RudderStack merges the account over the destination config key for key.
+- `region` is the Customer.io data center, `US` or `EU`. The CLI requires it because RudderStack stores a default of `US`, and a spec without it would differ from the stored account on every plan.
+- `apiKey` and `appApiKey` are secrets. Write them as `{{ .NAME }}` references and keep the values in a git-ignored var file. Because the API never returns a secret, the account appears in every dry run under `Always re-applied`, which is not drift:
+
+```text
+Always re-applied (secret values can't be read back):
+  - account:customerio-audience-account
+    - Config: (secret, always re-applied)
+```
+
+- A missing key fails `validate` with `'region' is required for DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY accounts`, naming the key.
+- The account is rolling out per workspace. A workspace without access gets a 403 from the API on `apply`. A control plane that does not have the definition yet answers `Account definition with name "DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY" does not exist`. In both cases stop and tell the user. Nothing in the spec fixes it.
+
 ## How destinations reference an account
 
-Destination types with a `rudder_account_id` key are `google_adwords_offline_conversions`, `google_adwords_remarketing_lists`, `linkedin_ads`, `fb_custom_audience` and `iterable_audience`. All five are unverified, so they register only with `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Without both, `validate` says `destination type '...' is not supported`, even when the per-flag variable is set.
+Destination types with a `rudder_account_id` key are `google_adwords_offline_conversions`, `google_adwords_remarketing_lists`, `linkedin_ads`, `fb_custom_audience` and `iterable_audience`. From vNEXT, `customerio_audience` has it too, at `definition_version: 2` only. All six are unverified, so they register only with `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Without both, `validate` says `destination type '...' is not supported`, even when the per-flag variable is set.
 
-Only `google_adwords_offline_conversions` accepts a reference. Use it once the account is adopted:
+In 2.1.0 only `google_adwords_offline_conversions` accepts a reference. From vNEXT `customerio_audience` accepts one as well. Use the first once the account is adopted:
 
 ```yaml
 version: rudder/v1
@@ -194,6 +228,45 @@ error[destination/semantic-valid]: account 'google-ads-prod' not found in the pr
 ```
 
 The other four types take the account's remote id, and a reference fails at load with `takes the account's ID, not a reference`. Once an account is adopted, name it by reference. The destination README says `apply` refuses a literal id that names an adopted account.
+
+### Customer.io Audience, version 1 and version 2
+
+From vNEXT. `customerio_audience` has two definition versions, and they take different keys:
+
+| Version | Credentials | Config keys |
+|---------|-------------|-------------|
+| 1 | Inline in the destination | `site_id`, `api_key`, `app_api_key`, `region`, all required, the first three secret |
+| 2 | A linked account, which also holds the region | `rudder_account_id`, required. No inline keys and no `region` |
+
+A version 2 destination names the account from the section above:
+
+```yaml
+version: rudder/v1
+kind: destination
+metadata:
+  name: customerio-audience-prod
+spec:
+  id: customerio-audience-prod
+  display_name: Customer.io Audience Production
+  type: customerio_audience
+  definition_version: 2
+  enabled: true
+  config:
+    rudder_account_id: "#account:customerio-audience-account"
+    connection_mode:
+      warehouse: cloud
+```
+
+Put it in the same project as the account spec, and validate with both experimental variables set. `apply` creates the account first and the destination after it. Failures to expect:
+
+- `unknown config field "rudder_account_id"` on a version 1 destination, and `unknown config field "region"` on a version 2 destination.
+- A reference to an account of another definition fails with `account '<id>' is a SOURCE_POSTGRES account of type 'postgres', which cannot back a 'customerio_audience' destination`. The definition name and type in the message are the account's own.
+- A reference to an account the project does not hold fails with `account '<id>' not found in the project. Add a 'kind: account' spec with id '<id>', adopt it with 'rudder-cli import workspace', or write the account's ID here instead of a reference`.
+- An account named by its remote id, without `#account:`, is not checked locally.
+
+`import workspace` writes a version 2 destination with `rudder_account_id` as a reference to the account spec it writes beside it. It writes a version 1 destination with inline keys, as before. A version 1 or 2 destination can be the target of a rETL connection. See `rudder-reverse-etl`.
+
+Version 2 and its account roll out per workspace, so a workspace without access gets a 403 and only version 1 works there. The user has to ask RudderStack for access.
 
 ## Google Pub/Sub destinations
 
