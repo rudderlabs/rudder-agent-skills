@@ -16,7 +16,7 @@ Reverse ETL (rETL) reads rows from a warehouse and sends them to a destination o
 
 All three are generally available in 2.1.0. They need no experimental flag, and `rudder-cli validate` accepts them with `RUDDERSTACK_CLI_EXPERIMENTAL` unset.
 
-`references/spec-fields.md` lists every field, the mapping flows and the schedule rules. `references/examples.md` has a full project (account, SQL model, table, two destinations, two connections) and, from rudder-cli vNEXT, a Customer.io Audience project (account, version 2 destination, table, connection). `references/failures.md` maps each validate and apply error to its fix.
+`references/spec-fields.md` lists every field, the mapping flows and the schedule rules. `references/examples.md` has a full project (account, SQL model, table, two destinations, two connections) and, from rudder-cli 2.2.0, a Customer.io Audience project (account, version 2 destination, table, connection). `references/failures.md` maps each validate and apply error to its fix.
 
 ## Commands and authentication
 
@@ -153,7 +153,7 @@ The spec never names a flow. The CLI derives it from the destination and from `o
 | JSON mapper | No `object`, destination without visual mapper v2 | Identifiers target `user_id` or `anonymous_id`. `mappings` is required, and no mapping may target `user_id` or `anonymous_id`. `constants` and `event` are allowed. `event.type` is `identify` or `track`, with an optional `name` or `name_column`, not both. `upsert` or `full` |
 | Object mapping | `object` set, destination supports the visual mapper (Amplitude is one) | Exactly one identifier. No `constants`, no `event`, no mapping to `user_id` or `context.externalId[0].id`. `upsert` or `full` |
 | Visual mapper v2 | Destination declares visual mapper v2 | No `object`. Several identifiers allowed. `mirror` is possible only here |
-| Destination-specific (from vNEXT) | Destination is `customerio` or `customerio_audience` and the connection has `destination_config` | The target sits in `destination_config`. No `object`, `event`, `constants` or `cursor_column`. See "Customer.io connections" |
+| Destination-specific (from 2.2.0) | Destination is `customerio` or `customerio_audience` and the connection has `destination_config` | The target sits in `destination_config`. No `object`, `event`, `constants` or `cursor_column`. See "Customer.io connections" |
 
 The source warehouse narrows `sync_behaviour` again. `s3` and `maxcompute` sources accept `upsert` only. `s3` sources reject `sync_settings`.
 
@@ -161,7 +161,7 @@ Connections to the audience destinations `fb_custom_audience`, `google_adwords_r
 
 ### Customer.io connections
 
-rudder-cli 2.1.0 refuses connections to `customerio` and `customerio_audience`, because both run their own rETL flow. From rudder-cli vNEXT the CLI supports them, and the connection names its target under `destination_config`:
+rudder-cli 2.1.0 refuses connections to `customerio` and `customerio_audience`, because both run their own rETL flow. From rudder-cli 2.2.0 the CLI supports them, and the connection names its target under `destination_config`:
 
 ```yaml
 version: rudder/v1
@@ -197,7 +197,7 @@ spec:
 `validate` checks these across every connection file in the project:
 
 - A source and destination pair appears once.
-- A destination receives from one rETL source only, and not from an event stream source as well. From vNEXT, a `customerio` or `customerio_audience` destination may receive from several rETL sources, but still not from an event stream source.
+- A destination receives from one rETL source only, and not from an event stream source as well. From 2.2.0, a `customerio` or `customerio_audience` destination may receive from several rETL sources, but still not from an event stream source.
 - The destination type accepts warehouse sources and has the config keys a warehouse source needs. Run `rudder-cli docs destination <type>` to see a type's config.
 - An enabled connection whose source or destination is disabled gets a warning, because it will not sync.
 
@@ -232,7 +232,7 @@ Then run `validate`, and `apply --dry-run`. The first apply claims the remote re
 - Change a source's query, `primary_key`, `display_name`, account or `enabled`, and apply updates it in place.
 - `source_definition` cannot change on either source kind. Create a new source instead.
 - A table source that a destination syncs from cannot change `schema` or `table`. `apply --dry-run` already refuses it. Delete the connection first, or add a new source.
-- A connection's `sync_behaviour`, `cursor_column`, `object` and `event` cannot change, and from vNEXT neither can `destination_config`. The dry run refuses the change. To apply one, and only after the user agrees, remove the connection from the spec and apply, which deletes it, then add it back with the new config and apply again.
+- A connection's `sync_behaviour`, `cursor_column`, `object` and `event` cannot change, and from 2.2.0 neither can `destination_config`. The dry run refuses the change. To apply one, and only after the user agrees, remove the connection from the spec and apply, which deletes it, then add it back with the new config and apply again.
 - Changing a connection's `source` or `destination` replaces it. Apply deletes the old connection and creates a new one.
 - The schedule, `enabled`, `identifiers`, `mappings`, `constants` and `sync_settings` update in place.
 - Removing a spec deletes the remote resource on the next apply. Set `enabled: false` to pause a sync instead.

@@ -1,6 +1,6 @@
 # rETL examples (rudder-cli 2.1.0)
 
-Each block below passed `rudder-cli validate` with rudder-cli 2.1.0 and no experimental flag, except the Customer.io Audience project. That project needs rudder-cli vNEXT and the flags it names.
+Each block below passed `rudder-cli validate` with rudder-cli 2.1.0 and no experimental flag, except the Customer.io Audience project. That project needs rudder-cli 2.2.0 and the flags it names.
 
 ## End-to-end project
 
@@ -197,7 +197,7 @@ rudder-cli apply --dry-run -l ./ --var-file secrets.vars.yaml
 
 ## Customer.io Audience project
 
-From rudder-cli vNEXT. This project syncs one Postgres table into an existing Customer.io manual segment. Add it to the project above, which already holds the `prod-postgres` account. The `audience_id` is the id of an existing Customer.io manual segment. The CLI does not create the segment, so replace `12345` with the real id.
+From rudder-cli 2.2.0. This project syncs one Postgres table into an existing Customer.io manual segment. Add it to the project above, which already holds the `prod-postgres` account. The `audience_id` is the id of an existing Customer.io manual segment. The CLI does not create the segment, so replace `12345` with the real id.
 
 `customerio_audience` is an unverified destination type. Every command that loads the project needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Version 2 and the account definition roll out per workspace. A workspace without access gets a 403 from the API on `apply`.
 

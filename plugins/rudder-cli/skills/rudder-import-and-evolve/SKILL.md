@@ -137,7 +137,7 @@ See `references/evolution-patterns.md` for detailed patterns including:
 - Adding custom types to existing properties
 - Multi-workspace management (dev/staging/production)
 
-### Moving a Customer.io Audience destination to a linked account (from vNEXT)
+### Moving a Customer.io Audience destination to a linked account (from 2.2.0)
 
 A version 1 `customerio_audience` destination holds its keys inline. Version 2 holds them in a `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` account. The destination type is unverified, so every command below needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`.
 

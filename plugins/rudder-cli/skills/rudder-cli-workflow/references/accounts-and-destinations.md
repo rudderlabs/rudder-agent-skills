@@ -1,6 +1,6 @@
 # Accounts and destinations
 
-Read this when a spec needs a workspace account: a warehouse connection, an OAuth connection such as Google Ads, a Customer.io Audience destination, or a Google Pub/Sub destination. It covers rudder-cli 2.1.0. A statement marked vNEXT needs the next release. `rudder-cli-workflow` has the validate, dry-run and apply cycle and the rules for var files.
+Read this when a spec needs a workspace account: a warehouse connection, an OAuth connection such as Google Ads, a Customer.io Audience destination, or a Google Pub/Sub destination. It covers rudder-cli 2.1.0. A statement marked 2.2.0 needs the next release. `rudder-cli-workflow` has the validate, dry-run and apply cycle and the rules for var files.
 
 ## The account kind
 
@@ -28,7 +28,7 @@ Error: validating project: loading spec accounts/pg.yaml: extracting resources f
 | `SOURCE_SNOWFLAKE` | `account`, `dbname`, `warehouse`, `user`, `authenticationType`, plus the secret for the mode | `password`, `privateKey`, `privateKeyPassphrase` |
 | `SOURCE_BIGQUERY` | `project`, plus the keys for the mode | `credentials` |
 | `DESTINATION_GOOGLE_ADWORDS_OFFLINE_CONVERSIONS_OAUTH` | none, and `config` is refused | none |
-| `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` (from vNEXT) | `siteId`, `region`, `apiKey`, `appApiKey` | `apiKey`, `appApiKey` |
+| `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` (from 2.2.0) | `siteId`, `region`, `apiKey`, `appApiKey` | `apiKey`, `appApiKey` |
 
 Snowflake `authenticationType` is `keyPair` or `password`. `keyPair` requires `privateKey` and accepts `privateKeyPassphrase`. `password` requires `password`. The API rejects the other mode's secret, so leave it out.
 
@@ -159,7 +159,7 @@ Without `--write-spec`, run `import workspace` afterwards to write the spec. Eit
 
 `reauthorize` renews a revoked or expired grant. It takes one argument: `"#account:<id>"` (quote it, or the shell reads `#` as a comment), the bare spec id, or the remote account id. The remote account id stays the same, so no spec changes. Token refresh is automatic, and `apply` never needs it.
 
-## Customer.io Audience accounts (from vNEXT)
+## Customer.io Audience accounts (from 2.2.0)
 
 A `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` account holds the site id, both API keys and the region of a Customer.io workspace. A version 2 `customerio_audience` destination points at it. Unlike an OAuth account, `apply` creates, updates and deletes this account from the spec, because its credentials sit in the account row. The spec needs no browser step and no adoption.
 
@@ -194,9 +194,9 @@ Always re-applied (secret values can't be read back):
 
 ## How destinations reference an account
 
-Destination types with a `rudder_account_id` key are `google_adwords_offline_conversions`, `google_adwords_remarketing_lists`, `linkedin_ads`, `fb_custom_audience` and `iterable_audience`. From vNEXT, `customerio_audience` has it too, at `definition_version: 2` only. All six are unverified, so they register only with `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Without both, `validate` says `destination type '...' is not supported`, even when the per-flag variable is set.
+Destination types with a `rudder_account_id` key are `google_adwords_offline_conversions`, `google_adwords_remarketing_lists`, `linkedin_ads`, `fb_custom_audience` and `iterable_audience`. From 2.2.0, `customerio_audience` has it too, at `definition_version: 2` only. All six are unverified, so they register only with `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Without both, `validate` says `destination type '...' is not supported`, even when the per-flag variable is set.
 
-In 2.1.0 only `google_adwords_offline_conversions` accepts a reference. From vNEXT `customerio_audience` accepts one as well. Use the first once the account is adopted:
+In 2.1.0 only `google_adwords_offline_conversions` accepts a reference. From 2.2.0 `customerio_audience` accepts one as well. Use the first once the account is adopted:
 
 ```yaml
 version: rudder/v1
@@ -231,7 +231,7 @@ The other four types take the account's remote id, and a reference fails at load
 
 ### Customer.io Audience, version 1 and version 2
 
-From vNEXT. `customerio_audience` has two definition versions, and they take different keys:
+From 2.2.0. `customerio_audience` has two definition versions, and they take different keys:
 
 | Version | Credentials | Config keys |
 |---------|-------------|-------------|
