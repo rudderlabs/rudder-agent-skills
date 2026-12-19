@@ -152,7 +152,7 @@ The spec never names a flow. The CLI derives it from the destination and from `o
 |---|---|---|
 | JSON mapper | No `object`, destination without visual mapper v2 | Identifiers target `user_id` or `anonymous_id`. `mappings` is required, and no mapping may target `user_id` or `anonymous_id`. `constants` and `event` are allowed. `event.type` is `identify` or `track`, with an optional `name` or `name_column`, not both. `upsert` or `full` |
 | Object mapping | `object` set, destination supports the visual mapper (Amplitude is one) | Exactly one identifier. No `constants`, no `event`, no mapping to `user_id` or `context.externalId[0].id`. `upsert` or `full` |
-| Visual mapper v2 | Destination declares visual mapper v2 | No `object`. Several identifiers allowed. `mirror` is possible only here |
+| Visual mapper v2 | Destination declares visual mapper v2 | No `object`. Several identifiers allowed. `mirror` is possible here, and for `customerio_audience` in the destination-specific flow below |
 | Destination-specific (from 2.2.0) | Destination is `customerio` or `customerio_audience` and the connection has `destination_config` | The target sits in `destination_config`. No `object`, `event`, `constants` or `cursor_column`. See "Customer.io connections" |
 
 The source warehouse narrows `sync_behaviour` again. `s3` and `maxcompute` sources accept `upsert` only. `s3` sources reject `sync_settings`.
