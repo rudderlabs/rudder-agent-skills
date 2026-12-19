@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/validate-skill-yaml.py` and the `Skill YAML` workflow run every rudder/v1 YAML
   block in `plugins/` through `rudder-cli validate` (DEX-1320).
+- **Customer.io Audience in the rudder-cli skills (DEX-1334).** `rudder-reverse-etl` now
+  covers `customerio` and `customerio_audience` connections with `destination_config`,
+  a Customer.io Audience example project and the new failure messages.
+  `rudder-cli-workflow` documents the `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` account,
+  which `apply` creates, and the version 2 destination that references it.
+  `rudder-import-and-evolve` has a version 1 to version 2 pattern. Every statement that needs
+  rudder-cli 2.2.0 says so. The `Skill YAML` check now pins rudder-cli 2.2.0, because 2.1.0
+  rejects the blocks that use the feature.
 
 ### Fixed (review pass on #26)
 

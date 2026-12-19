@@ -137,6 +137,18 @@ See `references/evolution-patterns.md` for detailed patterns including:
 - Adding custom types to existing properties
 - Multi-workspace management (dev/staging/production)
 
+### Moving a Customer.io Audience destination to a linked account (from 2.2.0)
+
+A version 1 `customerio_audience` destination holds its keys inline. Version 2 holds them in a `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` account. The destination type is unverified, so every command below needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`.
+
+1. Add an `account` spec with the site id, region and both API keys. Supply the secrets from a var file.
+2. In the destination spec, set `definition_version: 2`, delete `site_id`, `api_key`, `app_api_key` and `region`, and add `rudder_account_id: "#account:<id>"`.
+3. Run `validate`, then `apply --dry-run`, and show the plan before an apply.
+
+The destination README recommends a new version 2 destination that links the account, then deleting the old one. Changing `definition_version` from 1 to 2 on the existing destination also works: `apply` updates it in place and RudderStack drops the inline keys. A rETL connection that points at the old destination is replaced when you point it at the new one, so check the plan for that. A version cannot be lowered. A plan that sets `definition_version` below the remote's fails with `cannot move a destination to a lower definition version`.
+
+A workspace without access to version 2 gets a 403 from the API. The `accounts-and-destinations` reference of `rudder-cli-workflow` has the account spec and the version 2 destination.
+
 Exit codes of `rudder-cli`: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 API rejected the request or was unreachable.
 
 `rudder-cli apply -l ./` waits on a confirmation prompt. An agent shows the user the `rudder-cli apply --dry-run -l ./` output first and waits for an explicit yes. Only then does it run `rudder-cli apply -l ./ --confirm=false`, which applies with no prompt. Without `--confirm=false`, a non-interactive run prints the plan, applies nothing and exits 0.
