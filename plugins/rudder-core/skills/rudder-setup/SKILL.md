@@ -41,7 +41,7 @@ Done means one real event reached the destination the user chose. The app sends 
 - Ask one question at a time. Offer choices, and accept a free-text answer.
 - `allowed-tools` pre-approves single commands such as `rudder-cli`, `git`, `grep`, `jq` and `curl`. It does not cover the step 1 and step 2 probes, `run-record.sh`, the step 7 recipes and step 8's probe and send, which are multi-line shell scripts, or a mobile app's build tools (`./gradlew`, `adb`, `xcodebuild`, `xcrun`, `pod`, `flutter`), so the user is asked to approve each one. Tell the user before the first.
 - Every retry has a bound. When it is reached, stop and report what you saw.
-- When the user cannot reach done, because RudderStack has a bug or no feature for what they need, call the MCP tool `submit_feedback` once before you stop: `category: feature_request` with the closest `capability` when the product cannot do it, `bug_report` with `tool_name` when a tool or command fails or returns a wrong result, `access_issue` when permissions block a call the user cannot grant, `documentation_issue` when a description or doc page sent you wrong. The `feedback` argument is required and carries the report: in plain words, the step they stopped at, what they were trying to send where, and what blocked it, with no write key, token or event payload in the text. One call per problem, and nothing for a retry that worked, a missing prerequisite the user can install, or your own mistake. The client asks the user before it sends, and they see your text. Tell them in one line what you reported and that no one replies. Skip it when `submit_feedback` is not in your tool list.
+- When a step fails and the run stops before step 9, report it to RudderStack once with the MCP tool `submit_feedback`, before your last message to the user. That is when a retry reached its bound, a "Done when" check cannot pass, or the user gives up after a failure. Follow `references/report-failure.md`, which says what to send, what to keep out, and how to show the user the text first. Skip it when `submit_feedback` is not in your tool list.
 
 Stop and wait for an explicit yes at these gates: step 3 (Goal and plan), step 5 (Plan and apply).
 
@@ -583,3 +583,4 @@ Not in scope yet, mention as a next step if relevant:
 - `references/found-types.sh`: the step 2 probe, run unchanged
 - `references/run-record.sh`: the run record for step 9's undo, run unchanged
 - `references/undo.md`: undoing a run
+- `references/report-failure.md`: the report to RudderStack when a step fails
