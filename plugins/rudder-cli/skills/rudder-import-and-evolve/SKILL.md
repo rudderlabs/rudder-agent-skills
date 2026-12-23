@@ -137,9 +137,9 @@ See `references/evolution-patterns.md` for detailed patterns including:
 - Adding custom types to existing properties
 - Multi-workspace management (dev/staging/production)
 
-### Moving a Customer.io Audience destination to a linked account (from 2.2.0)
+### Moving a Customer.io Audience destination to a linked account (from 2.4.0)
 
-A version 1 `customerio_audience` destination holds its keys inline. Version 2 holds them in a `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` account. The destination type is unverified, so every command below needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`.
+A version 1 `customerio_audience` destination holds its keys inline. Version 2 holds them in a `DESTINATION_CUSTOMERIO_AUDIENCE_API_KEY` account. Use rudder-cli 2.4.0 or later, where the destination type needs no experimental flag.
 
 1. Add an `account` spec with the site id, region and both API keys. Supply the secrets from a var file.
 2. In the destination spec, set `definition_version: 2`, delete `site_id`, `api_key`, `app_api_key` and `region`, and add `rudder_account_id: "#account:<id>"`.

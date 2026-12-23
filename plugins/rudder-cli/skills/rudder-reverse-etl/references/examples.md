@@ -1,6 +1,6 @@
 # rETL examples (rudder-cli 2.1.0)
 
-Each block below passed `rudder-cli validate` with rudder-cli 2.1.0 and no experimental flag, except the Customer.io Audience project. That project needs rudder-cli 2.2.0 and the flags it names.
+Each block below passed `rudder-cli validate` with rudder-cli 2.1.0 and no experimental flag, except the Customer.io Audience project. That project needs rudder-cli 2.4.0 or later.
 
 ## End-to-end project
 
@@ -186,20 +186,24 @@ rudder-cli retl-sources validate active-users -l ./ --var-file secrets.vars.yaml
 rudder-cli retl-sources validate customers-table -l ./ --var-file secrets.vars.yaml
 ```
 
-Then, signed in and with the user's agreement, preview and plan:
+Then, signed in and with the user's agreement, preview and plan. The preview needs `prod-postgres` in the workspace already. If the account is new, first apply the project without the new connections and without any destination that was never applied. Keep every spec that was already applied, because `apply` deletes managed resources that have no spec:
 
 ```bash
 rudder-cli retl-sources preview customers-table -l ./ --var-file secrets.vars.yaml --json --limit 5
 rudder-cli apply --dry-run -l ./ --var-file secrets.vars.yaml
 ```
 
-`apply` creates the account first, because both sources reference it, and connects the sources once both endpoints exist. The table preview resolves `#account:prod-postgres` against the workspace, so it fails until the account has been applied.
+`apply` creates the account first, because both sources reference it, and connects the sources once both endpoints exist. After the apply, and with the user's agreement, test one connection (rudder-cli 2.4.0 or later). Its first sync sends every row of the source:
+
+```bash
+rudder-cli retl-connections sync active-users-to-webhook
+```
 
 ## Customer.io Audience project
 
-From rudder-cli 2.2.0. This project syncs one Postgres table into an existing Customer.io manual segment. Add it to the project above, which already holds the `prod-postgres` account. The `audience_id` is the id of an existing Customer.io manual segment. The CLI does not create the segment, so replace `12345` with the real id.
+For rudder-cli 2.4.0 or later. This project syncs one Postgres table into an existing Customer.io manual segment. Add it to the project above, which already holds the `prod-postgres` account. The `audience_id` is the id of an existing Customer.io manual segment. The CLI does not create the segment, so replace `12345` with the real id.
 
-`customerio_audience` is an unverified destination type. Every command that loads the project needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Version 2 and the account definition roll out per workspace. A workspace without access gets a 403 from the API on `apply`.
+Version 2 and the account definition roll out per workspace. A workspace without access gets a 403 from the API on `apply`.
 
 ```
 audience-project/
@@ -300,7 +304,6 @@ CUSTOMERIO_APP_API_KEY: 'value-goes-here'
 Check it offline, then plan:
 
 ```bash
-export RUDDERSTACK_CLI_EXPERIMENTAL=true RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true
 rudder-cli validate -l ./ --var-file secrets.vars.yaml
 rudder-cli apply --dry-run -l ./ --var-file secrets.vars.yaml
 ```

@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `rudder-import-and-evolve` has a version 1 to version 2 pattern. Every statement that needs
   rudder-cli 2.2.0 says so. The `Skill YAML` check now pins rudder-cli 2.2.0, because 2.1.0
   rejects the blocks that use the feature.
+- **`rudder-cli` 0.0.14 / `rudder-reverse-etl`.** The workflow now has the agent check a
+  sync itself with the rudder-cli 2.4.0 commands: `retl-connections sync`, `syncs list`,
+  `syncs view` and `stop`, and the `workspace` `view` commands. It says what each exit code
+  means and when a preview has to wait for an apply. `customerio_audience` is verified in
+  2.4.0, so the skills no longer ask for experimental flags for it. The list of `workspace`
+  commands covers rETL connections and table sources.
 
 ### Fixed (review pass on #26)
 

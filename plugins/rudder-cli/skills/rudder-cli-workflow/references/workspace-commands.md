@@ -1,6 +1,6 @@
 # Workspace commands, config file and experimental flags
 
-Read this when you need to look at what a workspace holds, change a setting in the config file, turn on an experimental feature, or run `import workspace` with `--var-file` or `--merge`. It covers rudder-cli 2.1.0. `rudder-cli-workflow` has the validate, dry-run and apply cycle.
+Read this when you need to look at what a workspace holds, change a setting in the config file, turn on an experimental feature, or run `import workspace` with `--var-file` or `--merge`. It covers rudder-cli 2.1.0, and marks what needs 2.4.0. `rudder-cli-workflow` has the validate, dry-run and apply cycle.
 
 ## The `workspace` commands
 
@@ -11,10 +11,13 @@ Every `workspace` subcommand calls the RudderStack API, so each needs a signed-i
 | `workspace info` | `--json` | The workspace the token belongs to |
 | `workspace accounts list` | `--json`, `--category <name>`, `--type <name>` | Accounts |
 | `workspace event-stream-sources list` | `--json` | Event stream sources |
-| `workspace retl-sources list` | `--json` | RETL SQL model sources only. Table sources are not listed. |
+| `workspace retl-sources list` | `--json` | RETL SQL model sources. From 2.4.0, table sources too. |
+| `workspace retl-connections list` (from 2.4.0) | `--json` | RETL connections |
 | `workspace tracking-plans list` | `--json` | Tracking plans |
 
 Without `--json`, the list commands print a table. On a terminal the table is interactive. Piped, or with no terminal on stdin, the CLI prints the table once. An empty list prints `No resources found`. Agents use `--json`.
+
+From 2.4.0, `workspace accounts view <id>`, `workspace retl-sources view <id>` and `workspace retl-connections view <id>` show one CLI-managed resource. `<id>` is the `id` in its spec. `accounts view` masks secrets and names the rETL sources that use the account. `rudder-reverse-etl` covers how to use them after an apply.
 
 ### `--json` output shapes
 
@@ -31,13 +34,14 @@ Without `--json`, the list commands print a table. On a terminal the table is in
 }
 ```
 
-The four list commands print one compact JSON object per line (newline-delimited, not an array). An empty list prints nothing and exits 0. Read it with `jq -c` or one `json.loads` per line. The keys:
+The list commands print one compact JSON object per line (newline-delimited, not an array). An empty list prints nothing and exits 0. Read it with `jq -c` or one `json.loads` per line. The keys:
 
 | Command | Keys per object |
 |---------|-----------------|
 | `accounts list` | `id`, `name`, `definition` (`type`, `category`, `name`), `externalId`, `managed`, `options`, `createdAt`, `updatedAt` |
 | `event-stream-sources list` | `id`, `name`, `type`, `enabled`, `writeKey`, `externalId` (left out when the source has none) |
-| `retl-sources list` | `id`, `name`, `account_id`, `source_definition`, `createdAt`, `updatedAt`, `config` (`primary_key`, `sql` with runs of whitespace collapsed, `description`) |
+| `retl-sources list` | `id`, `name`, `account_id`, `source_definition`, `createdAt`, `updatedAt`, `config` (`primary_key`, `sql`, `description`). From 2.4.0 also `kind` and `externalId`, and `sql` keeps its line breaks. A table's `config` has `primary_key`, `schema` and `table`, or `bucket_name` and `object_prefix` for s3 |
+| `retl-connections list` | `id`, `name`, `sourceId`, `sourceName`, `destinationId`, `destinationName`, `enabled`, `externalId`, and `skipped` with the reason when `apply` and `import` pass over the connection |
 | `tracking-plans list` | `id`, `name`, `version` (a number), `description`, `createdAt`, `updatedAt` |
 
 For accounts, `externalId` is `""` for an account no project manages, and `managed` is `"-"` then, or the external id. `definition.name` can be missing for an account the legacy OAuth flow created, and such an account cannot be adopted. `options` holds the connection details the API returns. The API does not return secret values.

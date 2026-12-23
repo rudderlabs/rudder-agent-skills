@@ -54,7 +54,7 @@
 | `destination '<id>' is also connected to event stream source '<other>' in this project; a destination cannot receive from both event stream and rETL sources` | Use a separate destination for the rETL sync |
 | `destination '<id>' (type '<type>') does not accept rETL sources: source type 'warehouse' is not among supported source types: <types>` | Pick a destination type that accepts warehouse sources |
 | `destination '<id>' config is missing fields required to connect a 'warehouse' source: <keys>` | Add the keys to the destination config. `rudder-cli docs destination <type>` lists them |
-| `destination type '<type>' is not supported; supported types: ...` | The type is unknown to this CLI or needs an experimental flag. The audience types `fb_custom_audience`, `google_adwords_remarketing_lists` and `iterable_audience` give this error, and their connections are unsupported from a spec in 2.1.0. `customerio_audience` gives it too until you set `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true` |
+| `destination type '<type>' is not supported; supported types: ...` | The type is unknown to this CLI or needs an experimental flag. The audience types `fb_custom_audience`, `google_adwords_remarketing_lists` and `iterable_audience` give this error, and their connections are unsupported from a spec in 2.1.0. `customerio_audience` gives it too before 2.4.0, so upgrade the CLI |
 | `destination api type "<TYPE>" uses a destination-specific rETL flow, which is not supported` | rudder-cli 2.1.0 only, for `customerio` and `customerio_audience` destinations. Manage the connection outside the CLI, or use a CLI from 2.2.0 and see "Customer.io connections" below |
 | `'object' is not allowed: destination api type "<TYPE>" does not support object mapping` | Remove `object`. The connection runs the JSON mapper |
 | `'to' is not valid: a JSON mapping identifier must target 'user_id' or 'anonymous_id'` | Set the identifier's `to` to one of the two. Move other fields to `mappings` |
@@ -99,7 +99,9 @@ A 403 from the API on the account or the version 2 destination means the workspa
 |---|---|---|
 | `error[project/var-substitution]: undefined variable "<NAME>"` | Any command that loads the project | Pass `--var-file` or set `RUDDER_<NAME>` |
 | ``account "<id>" is referenced but does not exist in the workspace yet; run `rudder-cli apply` first, or set account_id to preview against an existing account`` | `retl-sources preview` | Apply the account first, or preview with `account_id` |
-| `--limit cannot be negative, got <n>` | `retl-sources preview` | Pass 0 or more |
+| `--limit must be between 1 and 100, got <n>` | `retl-sources preview` | Pass 1 to 100. The check is from 2.4.0 |
+| `preview request failed: <reason>` | `retl-sources preview` | The reason comes from RudderStack or the warehouse. Check the account's host, credentials and permissions, then the query or table name |
+| `preview is not supported for s3 table sources` | `retl-sources preview` | An s3 source has no query. Skip the preview |
 | `source <remote-id> is not a SQL model (type: <type>)` | `import retl-sources` | The command imports SQL models only. Use `import workspace` for tables |
 | `SQL directory does not exist: <dir>` | `import retl-sources -s` | Create the directory first |
 | `cannot update rETL connection config that is immutable:` followed by `sync_behaviour is immutable ("<old>" -> "<new>"); delete and recreate the connection to apply it` | `apply` and `apply --dry-run` | Same for `cursor_column`, `object` and `event`, and from 2.2.0 for `destination_config`. Revert the field, or delete the connection in one apply and recreate it in the next |
@@ -107,3 +109,15 @@ A 403 from the API on the account or the version 2 destination means the workspa
 | `updating table source <id>: source_definition cannot be changed from "<old>" to "<new>"` | `apply` | Create a new source with the new definition |
 | `source definition name cannot be changed` | `apply` on a SQL model | Same fix |
 | `deleting RETL source: ...: connections this run is not managing are never removed with it. Delete them in the workspace first` | `apply` that removes a source | A connection outside the project still uses the source. Delete it in the RudderStack app, or adopt it with `import workspace` |
+
+## Syncs (from 2.4.0)
+
+| Message | Exit | Fix |
+|---|---|---|
+| `no rETL connection with external id "<id>" in this workspace` | 1 | Pass the connection's `id` from the spec. Check that it was applied, and that `workspace info` shows the right workspace |
+| `sync <run-id> failed: <n> rows failed` | 1 | The run finished and dropped rows. The CLI gives the count, not the rows |
+| `sync <run-id> aborted: <reason>` | 1 | The run died. Fix the reason. `task cancelled` means someone stopped it |
+| `sync <run-id> did not finish within <timeout>; it is still running` | 1, or 4 when the last status check failed | The run keeps going. Follow it with `syncs view` |
+| `... http status code: 409, error code: '', error: 'Job already running'` | 4 | A run is in progress. Follow it with `syncs list`, then start yours |
+| `run "<run-id>" is not in the history of rETL connection "<id>"; it may have just started: ...` | 4 | Wait and check again if you just started it. Otherwise check the run id |
+| `run "<run-id>" is not among the latest <n> runs of rETL connection "<id>"; it may be older, or have just started: ...` | 4 | Same check. For an older run, page back with `syncs list <id> --limit 100 --page 2` |
