@@ -8,7 +8,7 @@ Skills for driving `rudder-cli`: install and sign in, validate specs, preview wi
 - `rudder-cli-workflow`: Validates, previews, and applies RudderStack resource changes via YAML specs.
 - `rudder-import-and-evolve`: Imports existing RudderStack workspace resources into YAML files for git-based management.
 - `rudder-transformations`: Creates and manages RudderStack transformations and libraries, and tests them against the workspace.
-- `rudder-reverse-etl`: Manages reverse ETL SQL models, table sources and connections, and previews and imports rETL sources.
+- `rudder-reverse-etl`: Manages reverse ETL SQL models, table sources and connections, previews and imports rETL sources, and runs and checks syncs.
 - `rudder-typer-workflow`: Generates type-safe tracking code (Go, Kotlin, Swift or TypeScript) from tracking plans with `rudder-cli typer generate`.
 
 ## Install

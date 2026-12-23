@@ -1,6 +1,6 @@
 # Accounts and destinations
 
-Read this when a spec needs a workspace account: a warehouse connection, an OAuth connection such as Google Ads, a Customer.io Audience destination, or a Google Pub/Sub destination. It covers rudder-cli 2.1.0. A statement marked 2.2.0 needs the next release. `rudder-cli-workflow` has the validate, dry-run and apply cycle and the rules for var files.
+Read this when a spec needs a workspace account: a warehouse connection, an OAuth connection such as Google Ads, a Customer.io Audience destination, or a Google Pub/Sub destination. It covers rudder-cli 2.1.0. A statement marked with a later version needs that version or later. `rudder-cli-workflow` has the validate, dry-run and apply cycle and the rules for var files.
 
 ## The account kind
 
@@ -194,7 +194,7 @@ Always re-applied (secret values can't be read back):
 
 ## How destinations reference an account
 
-Destination types with a `rudder_account_id` key are `google_adwords_offline_conversions`, `google_adwords_remarketing_lists`, `linkedin_ads`, `fb_custom_audience` and `iterable_audience`. From 2.2.0, `customerio_audience` has it too, at `definition_version: 2` only. All six are unverified, so they register only with `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Without both, `validate` says `destination type '...' is not supported`, even when the per-flag variable is set.
+Destination types with a `rudder_account_id` key are `google_adwords_offline_conversions`, `google_adwords_remarketing_lists`, `linkedin_ads`, `fb_custom_audience` and `iterable_audience`. From 2.2.0, `customerio_audience` has it too, at `definition_version: 2` only. `customerio_audience` is verified from 2.4.0 and needs no flag there. The other five are unverified, so they register only with `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Without both, `validate` says `destination type '...' is not supported`, even when the per-flag variable is set.
 
 In 2.1.0 only `google_adwords_offline_conversions` accepts a reference. From 2.2.0 `customerio_audience` accepts one as well. Use the first once the account is adopted:
 
@@ -257,7 +257,7 @@ spec:
       warehouse: cloud
 ```
 
-Put it in the same project as the account spec, and validate with both experimental variables set. `apply` creates the account first and the destination after it. Failures to expect:
+Put it in the same project as the account spec, and use rudder-cli 2.4.0 or later, where the type needs no experimental flag. `apply` creates the account first and the destination after it. Failures to expect:
 
 - `unknown config field "rudder_account_id"` on a version 1 destination, and `unknown config field "region"` on a version 2 destination.
 - A reference to an account of another definition fails with `account '<id>' is a SOURCE_POSTGRES account of type 'postgres', which cannot back a 'customerio_audience' destination`. The definition name and type in the message are the account's own.

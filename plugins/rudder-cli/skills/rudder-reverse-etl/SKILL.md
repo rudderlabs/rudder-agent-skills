@@ -1,6 +1,6 @@
 ---
 name: rudder-reverse-etl
-description: Manages reverse ETL (rETL) with rudder-cli specs for SQL models, warehouse tables and connections, plus retl-sources preview and import. Use when creating or changing rETL sources, warehouse syncs, schedules or mappings, Customer.io Audience segment syncs, or previewing or importing rETL sources.
+description: Manages reverse ETL (rETL) with rudder-cli, covering SQL model, table and connection specs, source preview and import, and sync runs. Use when creating or changing rETL sources, warehouse syncs, schedules or mappings, Customer.io Audience syncs, or when running, checking or debugging a rETL sync.
 allowed-tools: "Bash(rudder-cli *), Read, Write, Edit"
 ---
 
@@ -16,7 +16,9 @@ Reverse ETL (rETL) reads rows from a warehouse and sends them to a destination o
 
 All three are generally available in 2.1.0. They need no experimental flag, and `rudder-cli validate` accepts them with `RUDDERSTACK_CLI_EXPERIMENTAL` unset.
 
-`references/spec-fields.md` lists every field, the mapping flows and the schedule rules. `references/examples.md` has a full project (account, SQL model, table, two destinations, two connections) and, from rudder-cli 2.2.0, a Customer.io Audience project (account, version 2 destination, table, connection). `references/failures.md` maps each validate and apply error to its fix.
+The commands marked 2.4.0 below need rudder-cli v2.4.0 or later. Check with `rudder-cli --version`. With them you can check a sync yourself, so do not send the user to the dashboard for that.
+
+`references/spec-fields.md` lists every field, the mapping flows and the schedule rules. `references/examples.md` has a full project (account, SQL model, table, two destinations, two connections) and, for rudder-cli 2.4.0 or later, a Customer.io Audience project (account, version 2 destination, table, connection). `references/failures.md` maps each validate, apply and sync error to its fix.
 
 ## Commands and authentication
 
@@ -24,23 +26,43 @@ All three are generally available in 2.1.0. They need no experimental flag, and 
 |---|---|---|
 | `rudder-cli validate -l <dir>` | No | Runs every spec rule over the project, rETL rules included. `--json` prints the diagnostics as JSON |
 | `rudder-cli retl-sources validate <id> -l <dir>` | No | Loads the whole project the same way, then checks that a SQL model or table with that `id` exists. It never runs the query |
-| `rudder-cli retl-sources preview <id> -l <dir>` | Yes | Runs the source's query in the warehouse and shows sample rows |
+| `rudder-cli retl-sources preview <id> -l <dir>` | Yes | Reads up to `--limit` rows (1 to 100, default 10) from the warehouse and shows them |
 | `rudder-cli import retl-sources -i <local-id> -r <remote-id>` | Yes | Writes one existing SQL model to a spec file |
 | `rudder-cli import workspace -l <dir>` | Yes | Writes every unmanaged resource in the workspace to specs, rETL tables and connections included |
-| `rudder-cli workspace retl-sources list --json` | Yes | Lists the SQL models in the workspace, with their remote ids. Tables are not listed |
+| `rudder-cli workspace retl-sources list --json` | Yes | Lists the SQL models in the workspace, with their remote ids. From 2.4.0 it lists tables too, and each row has a `kind` |
 | `rudder-cli apply -l <dir>` | Yes | Creates, updates and deletes rETL resources to match the specs |
+| `rudder-cli workspace retl-connections list` (2.4.0) | Yes | Lists the connections in the workspace |
+| `rudder-cli workspace retl-connections view <id>`, `workspace retl-sources view <id>`, `workspace accounts view <id>` (2.4.0) | Yes | Shows one resource as the workspace holds it. Secrets are masked |
+| `rudder-cli retl-connections sync <id>` (2.4.0) | Yes | Starts one run and waits for its outcome |
+| `rudder-cli retl-connections syncs list <id>`, `syncs view <id> <run-id>` (2.4.0) | Yes | Lists the runs, newest first, or shows one run with its error |
+| `rudder-cli retl-connections stop <id>` (2.4.0) | Yes | Asks RudderStack to cancel the run in progress |
+
+`<id>` is the `id` in the spec. The 2.4.0 commands read the workspace, not the project files, and find only resources the CLI manages. The two `list` commands under `workspace` show unmanaged ones as well.
 
 The two validate commands build their client with a placeholder token and send no API request, so they run in CI without credentials. Every other command needs a signed-in CLI. Check with `rudder-cli workspace info --json`, and sign in as `rudder-cli-setup` says if it fails.
 
-Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated, 4 the API rejected the request or was unreachable. Warnings alone exit 0.
+Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authenticated or no permission, 4 the API rejected the request or was unreachable. Warnings alone exit 0.
 
 ## Workflow
 
 1. Write or edit the specs. One file per source is common; connections live in one or more `retl-connections` files.
 2. Run `rudder-cli validate -l ./`, plus `--var-file` when a spec holds a `{{ .NAME }}` reference. Fix every error. Read every warning too. A warning can mean a sync that never runs.
-3. Ask the user before a preview. It runs the query on live warehouse data. Run it non-interactively (see below).
+3. Preview the source (see "Previewing a source"). Ask the user first, because it reads live warehouse data. Rows coming back prove that the account's host, credentials and permissions work. Check in them that the `identifiers` column holds the values the destination expects. The account has to exist in the workspace. For a new account, leave the destination and connection specs out of the project, do steps 4 and 5 for the account and source, preview, then add the two specs and start again at step 2. That way no scheduled run starts before someone has looked at the rows. Keep every other spec in the project, because `apply` deletes managed resources that have no spec.
 4. Run `rudder-cli apply --dry-run -l ./` and show the user the plan. Check for a connection that is deleted and created again (a replacement) and for deletions.
 5. After the user agrees, run `rudder-cli apply --confirm=false -l ./`. Without `--confirm=false` an agent shell declines the prompt and applies nothing.
+6. Confirm what landed with `rudder-cli workspace retl-connections view <id>`. It shows both endpoints, the schedule, identifiers, mappings and the last run, but not `destination_config` or `sync_settings`. A second `apply --dry-run` covers those: it should list no change. Accounts and destinations with secrets always appear under "Always re-applied", which is not drift.
+7. Test the connection with one run instead of waiting for the schedule. Ask the user first, because it writes to the live destination. Run `rudder-cli retl-connections sync <id>`.
+   - It exits 0 only when the run finished with no failed rows. Read the row counts too: an incremental run with nothing new exits 0 with 0 changed.
+   - A run that did not deliver exits 1. So does an expired `--timeout` (default 30m), but that run keeps going remotely. An unknown id also exits 1, so read the message.
+   - Exit 3 is auth and 4 is any other API refusal, such as `Job already running` when a run is in progress.
+   - `--type` is `full` or `incremental`. Unset means incremental. `full` sends every row again, so ask before you use it.
+   - Prefer the waiting form. If your shell would kill it, run it in the background. For a long run use `--wait=false --json`, which prints `{"syncId":"<run-id>"}`. Exit 0 then means only that the sync started, so follow it with `syncs view`. If `syncs view` exits 4 with "it may have just started", wait and check again.
+8. Check scheduled runs with `rudder-cli retl-connections syncs list <id>`, and read a failure reason with `syncs view <id> <run-id>`.
+   - Read the OUTCOME column: `succeeded`, `failed` (some rows failed), `aborted` (the run died or was stopped) or `syncing`.
+   - Do not filter with `--status failed`. It uses the API's status and returns the runs shown as `aborted`. A run whose rows failed has the API status `succeeded`.
+   - `--json` on `sync`, `syncs list` and `syncs view` prints that API status, not the outcome. Decide on the exit code of `sync`, or on `status` together with `metrics.failed.total`: a run delivered only when `status` is `succeeded` and `metrics.failed.total` is 0.
+
+To cancel a run, use `rudder-cli retl-connections stop <id>`. Ask first unless you started the run. It exits 0 even when nothing is running, so confirm with `syncs list`.
 
 `rudder-cli-workflow` covers var files, filtering secrets out of the output, and reading a plan.
 
@@ -161,7 +183,7 @@ Connections to the audience destinations `fb_custom_audience`, `google_adwords_r
 
 ### Customer.io connections
 
-rudder-cli 2.1.0 refuses connections to `customerio` and `customerio_audience`, because both run their own rETL flow. From rudder-cli 2.2.0 the CLI supports them, and the connection names its target under `destination_config`:
+rudder-cli 2.1.0 refuses connections to `customerio` and `customerio_audience`, because both run their own rETL flow. From rudder-cli 2.2.0 the CLI supports them, and the connection names its target under `destination_config`. Use 2.4.0 or later for `customerio_audience`, which is a verified type there and needs no experimental flag:
 
 ```yaml
 version: rudder/v1
@@ -189,7 +211,7 @@ spec:
 - `customerio_audience` takes exactly one identifier and `sync_behaviour: mirror`. `mappings` are optional. The identifier's `to` is a Customer.io identifier such as `email` or `id`.
 - A top-level `object`, `event`, `constants` and `cursor_column` are errors on both destinations.
 - `destination_config` cannot change after create. The plan refuses a changed `audience_id`. To sync another segment, and only after the user agrees, remove the connection, apply, then add it back with the new id.
-- `customerio_audience` is an unverified type, so `validate` needs `RUDDERSTACK_CLI_EXPERIMENTAL=true` and `RUDDERSTACK_X_UNVERIFIED_DESTINATIONS=true`. Its destination takes inline keys (version 1) or a linked account (version 2). The `accounts-and-destinations` reference of `rudder-cli-workflow` covers both. `references/examples.md` has the version 2 project.
+- A `customerio_audience` destination takes inline keys (version 1) or a linked account (version 2). The `accounts-and-destinations` reference of `rudder-cli-workflow` covers both. `references/examples.md` has the version 2 project.
 - A workspace without access to version 2 gets a 403 from the API on `apply`. Ask the user to confirm access before you plan a version 2 rollout. Version 1 works without it.
 
 ### Topology rules
@@ -209,20 +231,20 @@ A cron expression has five fields (minute, hour, day of month, month, day of wee
 
 ## Previewing a source
 
-Preview signs in, resolves an `#account:` reference to the remote account, runs the query with a row limit (default 10, `--limit N`) and shows the rows. By default it opens an interactive table that waits for the Esc key, which hangs an agent shell. In an agent always pass one of:
+Preview signs in, resolves an `#account:` reference to the remote account, runs the query with a row limit (`--limit N`, 1 to 100, default 10) and shows the rows. By default it opens an interactive table that waits for the Esc key, which hangs an agent shell. In an agent always pass one of:
 
 ```bash
 rudder-cli retl-sources preview active-users -l ./ --json --limit 5
 rudder-cli retl-sources preview active-users -l ./ --interactive=false
 ```
 
-`--json` prints the rows as a JSON array on stdout and sends load diagnostics to stderr. `--interactive=false` prints the table once and exits. An `#account:` reference that does not exist in the workspace yet fails the preview. Apply the account first, or preview with `account_id`. An s3 table has no query, so there is nothing to preview. A query that returns no rows prints a message instead of rows.
+`--json` prints the rows as a JSON array on stdout and sends load diagnostics to stderr. `--interactive=false` prints the table once and exits. An `#account:` reference that does not exist in the workspace yet fails the preview with exit 1. Apply the account first, or preview with the `account_id` of an existing account. An s3 table has no query, so there is nothing to preview. A query that returns no rows prints a message instead of rows.
 
 ## Adopting existing sources
 
 Ask the user before an import. Both import commands read the workspace and write files.
 
-- For one SQL model, find its remote id with `rudder-cli workspace retl-sources list --json`, then run `rudder-cli import retl-sources -i <local-id> -r <remote-id> -l <dir>`. It writes `<dir>/<local-id>.yaml` with the remote id under `metadata.import`. Add `-s <sql-dir>` to write the query to `<sql-dir>/<local-id>.sql` and reference it with `file`. The SQL directory must exist. This command imports SQL models only.
+- For one SQL model, find its remote id with `rudder-cli workspace retl-sources list --json` (`kind` is `retl-source-sql-model`), then run `rudder-cli import retl-sources -i <local-id> -r <remote-id> -l <dir>`. It writes `<dir>/<local-id>.yaml` with the remote id under `metadata.import`. Add `-s <sql-dir>` to write the query to `<sql-dir>/<local-id>.sql` and reference it with `file`. The SQL directory must exist. This command imports SQL models only.
 - For tables and connections there is no single-resource command. `rudder-cli import workspace -l <dir>` writes every unmanaged resource in the workspace, other kinds included. It writes SQL models under `retl/sql-models/`, tables under `retl/tables/` and connections to `retl/connections.yaml`. It skips a connection the spec cannot express, leaves it unchanged in the workspace and logs the reason to `~/.rudder/cli.log`.
 
 Then run `validate`, and `apply --dry-run`. The first apply claims the remote resources named in `metadata.import` instead of creating copies. A spec that differs from the remote shows as an update. A plan with no other changes means the import matched.

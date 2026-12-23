@@ -114,7 +114,7 @@ in other agents, an HTTP MCP server with that URL.
 | `rudder-typer-workflow` | Generating type-safe clients (TypeScript, Kotlin, Swift and Go) from tracking plans, offline with `--local` |
 | `rudder-cli-sources-listen` | Capturing the events a running app sends and checking them locally |
 | `rudder-transformations` | Creating, editing, or managing transformations and libraries |
-| `rudder-reverse-etl` | Managing reverse ETL SQL models, table sources and connections; previewing and importing rETL sources |
+| `rudder-reverse-etl` | Managing reverse ETL SQL models, table sources and connections; previewing and importing rETL sources; running and checking syncs |
 | `rudder-cli-setup` | Installing and authenticating rudder-cli |
 
 ### `rudder-mcp`
