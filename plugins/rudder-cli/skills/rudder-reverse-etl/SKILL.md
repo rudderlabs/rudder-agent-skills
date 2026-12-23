@@ -47,22 +47,24 @@ Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authen
 
 1. Write or edit the specs. One file per source is common; connections live in one or more `retl-connections` files.
 2. Run `rudder-cli validate -l ./`, plus `--var-file` when a spec holds a `{{ .NAME }}` reference. Fix every error. Read every warning too. A warning can mean a sync that never runs.
-3. Preview the source (see "Previewing a source"). Ask the user first, because it reads live warehouse data. Rows coming back prove that the account's host, credentials and permissions work. Check in them that the `identifiers` column holds the values the destination expects. The account has to exist in the workspace. For a new account, leave the destination and connection specs out of the project, do steps 4 and 5 for the account and source, preview, then add the two specs and start again at step 2. That way no scheduled run starts before someone has looked at the rows. Keep every other spec in the project, because `apply` deletes managed resources that have no spec.
+3. Preview the source (see "Previewing a source"). Ask the user first, because it reads live warehouse data. Rows coming back prove that the account's host, credentials and permissions work. Check in them that the `identifiers` column holds the values the destination expects. The account has to exist in the workspace. For a new account, hold back the new connection spec, and the destination spec if that destination was never applied. Do steps 4 and 5 for the account and source, preview, then add the held-back specs and start again at step 2. That way no scheduled run starts before someone has looked at the rows. Never take out a spec that was already applied, even the destination of the new connection, because `apply` deletes managed resources that have no spec.
 4. Run `rudder-cli apply --dry-run -l ./` and show the user the plan. Check for a connection that is deleted and created again (a replacement) and for deletions.
 5. After the user agrees, run `rudder-cli apply --confirm=false -l ./`. Without `--confirm=false` an agent shell declines the prompt and applies nothing.
 6. Confirm what landed with `rudder-cli workspace retl-connections view <id>`. It shows both endpoints, the schedule, identifiers, mappings and the last run, but not `destination_config` or `sync_settings`. A second `apply --dry-run` covers those: it should list no change. Accounts and destinations with secrets always appear under "Always re-applied", which is not drift.
-7. Test the connection with one run instead of waiting for the schedule. Ask the user first, because it writes to the live destination. Run `rudder-cli retl-connections sync <id>`.
+7. Test the connection with one run instead of waiting for the schedule. Ask the user first, because it writes to the live destination, and say what the run will do. Then run `rudder-cli retl-connections sync <id>`.
+   - The first sync of a connection sends every row of the source, whatever `--type` says. So does the first sync after a mapping is added or changed. Tell the user this and, if you can, how many rows the source has.
+   - A `mirror` sync also deletes. Rows that left the source since the last sync are removed from the destination. For `customerio_audience`, those people leave the segment.
    - It exits 0 only when the run finished with no failed rows. Read the row counts too: an incremental run with nothing new exits 0 with 0 changed.
-   - A run that did not deliver exits 1. So does an expired `--timeout` (default 30m), but that run keeps going remotely. An unknown id also exits 1, so read the message.
-   - Exit 3 is auth and 4 is any other API refusal, such as `Job already running` when a run is in progress.
-   - `--type` is `full` or `incremental`. Unset means incremental. `full` sends every row again, so ask before you use it.
-   - Prefer the waiting form. If your shell would kill it, run it in the background. For a long run use `--wait=false --json`, which prints `{"syncId":"<run-id>"}`. Exit 0 then means only that the sync started, so follow it with `syncs view`. If `syncs view` exits 4 with "it may have just started", wait and check again.
+   - A run that did not deliver exits 1. So does an expired `--timeout` (default 30m), or 4 if the last status check failed, but that run keeps going remotely. An unknown id also exits 1, so read the message.
+   - Exit 3 is auth. Otherwise 4 is an API refusal, such as `Job already running` when a run is in progress.
+   - `--type` is `full` or `incremental`. Unset means incremental, apart from the first syncs above. `full` sends every row again, so ask before you use it.
+   - Prefer the waiting form. If your shell would kill it, run it in the background. For a long run use `--wait=false --json`, which prints `{"syncId":"<run-id>"}`. Exit 0 then means only that the sync started, so follow it with `syncs view`. If `syncs view` exits 4 and says the run may "have just started", wait and check again.
 8. Check scheduled runs with `rudder-cli retl-connections syncs list <id>`, and read a failure reason with `syncs view <id> <run-id>`.
    - Read the OUTCOME column: `succeeded`, `failed` (some rows failed), `aborted` (the run died or was stopped) or `syncing`.
    - Do not filter with `--status failed`. It uses the API's status and returns the runs shown as `aborted`. A run whose rows failed has the API status `succeeded`.
    - `--json` on `sync`, `syncs list` and `syncs view` prints that API status, not the outcome. Decide on the exit code of `sync`, or on `status` together with `metrics.failed.total`: a run delivered only when `status` is `succeeded` and `metrics.failed.total` is 0.
 
-To cancel a run, use `rudder-cli retl-connections stop <id>`. Ask first unless you started the run. It exits 0 even when nothing is running, so confirm with `syncs list`.
+To cancel a run, use `rudder-cli retl-connections stop <id>`. Ask the user first, even for a run you started, because the rows already sent stay in the destination. It exits 0 even when nothing is running, so confirm with `syncs list`.
 
 `rudder-cli-workflow` covers var files, filtering secrets out of the output, and reading a plan.
 

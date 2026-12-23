@@ -186,14 +186,14 @@ rudder-cli retl-sources validate active-users -l ./ --var-file secrets.vars.yaml
 rudder-cli retl-sources validate customers-table -l ./ --var-file secrets.vars.yaml
 ```
 
-Then, signed in and with the user's agreement, preview and plan. The preview needs `prod-postgres` in the workspace already. If the account is new, first apply the project without the destinations and connections:
+Then, signed in and with the user's agreement, preview and plan. The preview needs `prod-postgres` in the workspace already. If the account is new, first apply the project without the new connections and without any destination that was never applied. Keep every spec that was already applied, because `apply` deletes managed resources that have no spec:
 
 ```bash
 rudder-cli retl-sources preview customers-table -l ./ --var-file secrets.vars.yaml --json --limit 5
 rudder-cli apply --dry-run -l ./ --var-file secrets.vars.yaml
 ```
 
-`apply` creates the account first, because both sources reference it, and connects the sources once both endpoints exist. After the apply, and with the user's agreement, test one connection (rudder-cli 2.4.0 or later):
+`apply` creates the account first, because both sources reference it, and connects the sources once both endpoints exist. After the apply, and with the user's agreement, test one connection (rudder-cli 2.4.0 or later). Its first sync sends every row of the source:
 
 ```bash
 rudder-cli retl-connections sync active-users-to-webhook

@@ -120,3 +120,4 @@ A 403 from the API on the account or the version 2 destination means the workspa
 | `sync <run-id> did not finish within <timeout>; it is still running` | 1, or 4 when the last status check failed | The run keeps going. Follow it with `syncs view` |
 | `... http status code: 409, error code: '', error: 'Job already running'` | 4 | A run is in progress. Follow it with `syncs list`, then start yours |
 | `run "<run-id>" is not in the history of rETL connection "<id>"; it may have just started: ...` | 4 | Wait and check again if you just started it. Otherwise check the run id |
+| `run "<run-id>" is not among the latest <n> runs of rETL connection "<id>"; it may be older, or have just started: ...` | 4 | Same check. For an older run, page back with `syncs list <id> --limit 100 --page 2` |
