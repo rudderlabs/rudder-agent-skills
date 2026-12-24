@@ -5,14 +5,14 @@
     "email": "no-reply@rudderstack.com"
   },
   "metadata": {
-    "description": "Skills for working with RudderStack via CLI, MCP server, Terraform, Profiles, and AI events workflows.",
+    "description": "Skills for working with RudderStack via CLI, MCP server, Terraform, Profiles, AI events, and Lookout workflows.",
     "version": "0.0.7"
   },
   "plugins": [
     {
       "name": "rudderstack-skills",
       "source": "plugins/rudderstack-skills",
-      "description": "Installs every RudderStack skill plugin in one step: core knowledge, CLI, MCP, Terraform, Profiles and AI events.",
+      "description": "Installs every RudderStack skill plugin in one step: core knowledge, CLI, MCP, Terraform, Profiles, AI events and Lookout.",
       "author": {
         "name": "RudderStack"
       },
@@ -106,6 +106,20 @@
       "category": "devtools",
       "keywords": ["rudderstack", "ai-events", "llm", "agents", "mcp", "instrumentation", "product-analytics"],
       "tags": ["rudderstack", "ai"]
+    },
+    {
+      "name": "rudder-lookout",
+      "source": "plugins/rudder-lookout",
+      "description": "Workflows for RudderStack Lookout: self-serve natural-language warehouse analytics, read-only warehouse roles, Context Hub, Lookout MCP, plain-English audiences, PII/PHI masking, and destination activation.",
+      "author": {
+        "name": "RudderStack"
+      },
+      "homepage": "https://www.rudderstack.com/docs/activate/lookout/",
+      "repository": "https://github.com/rudderlabs/rudder-agent-skills",
+      "license": "MIT",
+      "category": "devtools",
+      "keywords": ["rudderstack", "lookout", "audiences", "warehouse-analytics", "marketing-activation", "context-hub", "mcp", "ai-agent"],
+      "tags": ["rudderstack", "lookout", "audiences", "ai"]
     }
   ]
 }

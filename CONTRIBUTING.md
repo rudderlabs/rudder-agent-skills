@@ -21,7 +21,7 @@ CI also runs every `version: rudder/v1` YAML block in `plugins/` through `rudder
 
 ## Where a new skill belongs
 
-The marketplace ships six plugins. A new skill goes into exactly one:
+The marketplace ships seven plugins. A new skill goes into exactly one:
 
 | Plugin | Pick this when |
 |---|---|
@@ -31,6 +31,7 @@ The marketplace ships six plugins. A new skill goes into exactly one:
 | `rudder-terraform` | The skill teaches Terraform-provider workflows — resource/data-source usage, state management, HCL patterns specific to RudderStack. |
 | `rudder-profiles` | The skill teaches RudderStack Profiles workflows — `pb` usage, profiles-mcp discovery, project YAML authoring, project analysis, and Profiles-specific debugging. |
 | `rudder-ai-events` | The skill teaches AI events instrumentation of an app's own code with the `@rudderstack/ai` / `rudderstack-ai` / `ai-sdk-go` / `RudderStack.AI` (.NET) SDKs — discovery, the `ai-events.md` plan, instrumentation, and verification. |
+| `rudder-lookout` | The skill teaches RudderStack Lookout workflows — workspace and warehouse setup, Context Hub, Lookout MCP, plain-English audiences, and activation. |
 
 If a new skill spans two surfaces, default to `rudder-core` and reference surface-specific material through `references/*.md` files rather than duplicating across plugins.
 

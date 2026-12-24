@@ -18,6 +18,8 @@ Given a customer name (or workspace / org identifier), this skill produces five 
 
 The end-to-end flow is: find workspaces → list RETL sources → shortlist relevant sources → fetch full configs for the shortlist → categorize → design graph → validate → hand off. Each step below says what to do and *why*, so you can adapt when the customer doesn't match the common shapes.
 
+**Check the fit first.** If the user wants marketing or growth teams to ask warehouse questions, or to build and activate audiences, in plain English without a pre-modeled graph, use Lookout (`rudder-lookout-setup` and `rudder-lookout-audiences` in the `rudder-lookout` plugin) instead of this skill. The decision rule is in `references/capability-comparison.md`.
+
 ---
 
 ## Step 1 — Find the customer's workspaces
@@ -254,7 +256,7 @@ Output each untapped segment as an idea with a short rationale, for example:
 
 ## Step 7 — Frame the upgrade conversation
 
-Pair the deliverables above with a capability-gap narrative: what the customer can do today on RETL Audiences vs. what opens up with Data Graph. For the comparison table and talking points for each row, read `references/capability-comparison.md`.
+Pair the deliverables above with a capability-gap narrative: what the customer can do today on RETL Audiences vs. what opens up with Data Graph, and where Lookout fits. For the comparison table and talking points for each row, read `references/capability-comparison.md`.
 
 Ground the framing in:
 
@@ -297,7 +299,7 @@ Exit codes: 0 success, 1 unclassified failure, 2 validation failed, 3 not authen
 
 - `references/data-graph-yaml-template.md` — full annotated YAML + worked example + troubleshooting.
 - `references/industry-patterns.md` — Property, E-commerce, SaaS starting shapes with segment examples.
-- `references/capability-comparison.md` — RETL Audiences vs. Data Graph table with talking points.
+- `references/capability-comparison.md` — RETL Audiences vs. Data Graph vs. Lookout table with talking points and the decision rule.
 
 ## External docs
 

@@ -1,6 +1,6 @@
 # rudderstack-skills
 
-Skills for RudderStack, the agentic CDP that runs on your warehouse. This plugin holds no skills of its own. It depends on the six RudderStack skill plugins, so installing it installs all of them in one step: 28 skills for instrumentation, tracking plans, the CLI, the MCP server, Terraform, Profiles and AI events, plus the connection to RudderStack's hosted MCP server.
+Skills for RudderStack, the agentic CDP that runs on your warehouse. This plugin holds no skills of its own. It depends on the seven RudderStack skill plugins, so installing it installs all of them in one step: 32 skills for instrumentation, tracking plans, the CLI, the MCP server, Terraform, Profiles and AI events, plus the connection to RudderStack's hosted MCP server.
 
 ## What you get
 
@@ -10,6 +10,7 @@ Skills for RudderStack, the agentic CDP that runs on your warehouse. This plugin
 - `rudder-terraform`: managing RudderStack with the Terraform provider.
 - `rudder-profiles`: building and maintaining Profiles projects.
 - `rudder-ai-events`: adding RudderStack AI events to an app.
+- `rudder-lookout`: setting up Lookout and building and activating audiences in plain English.
 
 ## Install everything
 

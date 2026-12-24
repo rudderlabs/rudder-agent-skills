@@ -1,0 +1,21 @@
+{
+  "name": "rudder-lookout",
+  "description": "Workflows for RudderStack Lookout: self-serve natural-language warehouse analytics, read-only warehouse role setup, Context Hub, Lookout MCP, plain-English audience building, PII/PHI column masking, and destination activation.",
+  "version": "0.0.1",
+  "author": {
+    "name": "RudderStack"
+  },
+  "homepage": "https://www.rudderstack.com/docs/activate/lookout/",
+  "repository": "https://github.com/rudderlabs/rudder-agent-skills",
+  "license": "MIT",
+  "keywords": [
+    "rudderstack",
+    "lookout",
+    "audiences",
+    "warehouse-analytics",
+    "marketing-activation",
+    "context-hub",
+    "mcp",
+    "ai-agent"
+  ]
+}
