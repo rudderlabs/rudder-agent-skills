@@ -12,6 +12,7 @@ The skills of the `rudder-agent-skills` collection, this one included.
 
 ## Not a problem to report
 
+- A claim about a skill that the installed copy of the skill does not confirm. Read the skill first. If it says something different, the user's copy can be old: tell them, and report nothing.
 - A failure of the tool that the skill drives: use the reference of that tool.
 - A step that you skipped or changed.
 
