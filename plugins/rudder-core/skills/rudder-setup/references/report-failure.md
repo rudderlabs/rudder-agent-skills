@@ -41,7 +41,7 @@ Setup: <source_type> source, <destination_type> destination, sender <sender>, <y
 ## Ask the user before you call
 
 1. Say which step stopped and why, so the user has the result even if they never answer.
-2. Show the `feedback` text exactly as you will send it. Say that it goes to RudderStack, and that it names their workspace id and their source and destination types.
+2. Show the `feedback` text exactly as you will send it. Say that it goes to RudderStack, that it names their workspace id and their source and destination types, and that RudderStack also receives the id of the user signed in to the MCP server, even if they leave the workspace id out.
 3. Ask "Send this report to RudderStack?" and end your turn. Do not call the tool in the same turn as the question.
 
 - Send only on an explicit yes to this question. A yes at a gate, a tool the client already allows and rudder-cli telemetry being on are not a yes.
