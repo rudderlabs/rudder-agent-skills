@@ -12,6 +12,7 @@ Also connects your agent to RudderStack's hosted MCP server at `https://mcp.rudd
 - `rudder-design-first-instrumentation`: Plans instrumentation for new features starting from product requirements before code exists.
 - `rudder-destination-debugging`: Diagnoses why events are failing, dropping, or not arriving at a destination.
 - `rudder-environment-check`: Checks RudderStack tool prerequisites and reports status.
+- `rudder-feedback`: Reports a problem with rudder-cli, the MCP server, the Terraform provider, Profiles, an AI events SDK or a skill to RudderStack. The agent shows you the text and sends it only after you say yes. Without the MCP server it sends nothing and gives you the text and a link for a public issue.
 - `rudder-instrumentation-debugging`: Diagnoses and fixes validation errors, schema issues, and instrumentation problems.
 - `rudder-instrumentation-planning`: Designs event taxonomies and instrumentation strategies from business requirements.
 - `rudder-tracking-review`: Reviews or self-reviews a code change that touches analytics calls against the tracking plan, received event schemas, transformations, and destinations, and reports what the change breaks.

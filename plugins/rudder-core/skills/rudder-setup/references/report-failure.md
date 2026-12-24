@@ -16,7 +16,6 @@ Offer nothing for:
 - a pause that waits for the user, such as a sign-in, an install, a var file to fill or a restart in the app
 - a no at a gate or to a question, when nothing failed
 - your own mistake
-- a run whose tool list has no `submit_feedback`, as when the MCP server is not connected
 - a run where nobody can answer, such as CI or a headless agent
 
 ## The arguments
@@ -49,3 +48,7 @@ Setup: <source_type> source, <destination_type> destination, sender <sender>, <y
 - If the user changes the text, send their version, still without anything on the never list. If you change the text yourself, show it and ask again.
 - After the call, say that the report was sent, and pass on what the tool's reply says about an answer. Today it says nobody replies. Promise nothing more.
 - If the call fails, the server refuses it or the user declines the client's prompt, say so in one line. Do not call it again.
+
+## When `submit_feedback` is not in your tool list
+
+The MCP server is not connected, so nothing can be sent. Say which step stopped and why, and show the text without the workspace id. Then follow "Without `submit_feedback`" in the `rudder-feedback` skill: it gives the link where the user can post the text as a public issue. When that skill is not installed, give `https://github.com/rudderlabs/rudder-agent-skills/issues/new?template=bug.md`. Never create the issue yourself.
