@@ -142,6 +142,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`rudder-core` 0.0.20 / `rudder-setup`.** The skill offers to report a failed step.
+  When a retry reaches its bound, a "Done when" check cannot pass or the user gives up
+  after a failure, the agent shows the user a report, asks whether to send it, and calls
+  the MCP tool `submit_feedback` only after an explicit yes. The text names the step,
+  what the agent tried, the error code or kind, the agent, the rudder-cli version and
+  the workspace id, and holds no secret, payload, file content, command argument, URL,
+  name or personal data. It leaves `tool_name` out for a rudder-cli failure, which the
+  server refuses, and does not retry a failed call. This replaces the narrower rule that
+  reported only a RudderStack bug or a missing feature.
+
 - **`rudder-core` / `rudder-code-first-instrumentation`,
   `rudder-design-first-instrumentation`, `rudder-instrumentation-debugging`**.
   Added a "verify locally with `rudder-cli sources listen`" step before the
