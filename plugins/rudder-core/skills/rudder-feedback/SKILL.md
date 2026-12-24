@@ -27,7 +27,7 @@ A RudderStack product or tool that is not in this table has no reference file. U
 
 ## When to offer a report
 
-Offer one report for each problem, at the moment the problem ends the work on that goal:
+Offer one report for each problem that blocked the goal, or that you had to work around or wait for:
 
 - A command or a tool call fails with correct input, or returns a result that is wrong.
 - No command, tool, resource or option does what the user needs.
@@ -44,13 +44,13 @@ Offer nothing for these. This list wins when a case is on both lists:
 - a pause that waits for the user, such as a sign-in, an install or a restart
 - a no to a question, when nothing failed
 
-In a run where nobody can answer, such as CI or a headless agent, do not offer and do not send. Print the report text and the link from "Without `submit_feedback`" in your output.
+In a run where nobody can answer, such as CI or a headless agent, do not offer and do not send, also when `submit_feedback` is in your tool list. Print the report text without a workspace id, the link of the tool's reference, and one line that says nothing was sent.
 
 A skill that carries its own report steps, such as `rudder-setup` with its report-failure reference, decides when to offer and what the text holds. This skill then adds the path for a session without `submit_feedback`.
 
 ## Write the report
 
-Write it while the output is in your context. Plain text, at most 2000 characters. Leave out a line or a value that you do not have. The tool's reference says what the `Tried:`, `Result:` and `Where:` lines hold for that tool, and it wins over the template.
+Write it while the output is in your context. Plain text, at most 2000 characters. Leave out a line or a value that you do not have. The tool's reference says what the first line and the `Tried:`, `Result:` and `Where:` lines hold for that tool, and it wins over the template.
 
 ```text
 <tool> <version>: <what the user cannot do, in one sentence>.
@@ -59,7 +59,7 @@ Tried: <the command without its arguments, the tool's name, or the resource type
 Result: <the exit code, HTTP status or error code, and the kind of message>.
 Effect: blocked | worked around with <other tool or method> | slower by <n> minutes.
 Where: <your agent's name and version>, <operating system>, <the extra line of the tool's reference>.
-Workspace: <workspace_id>   (only with `submit_feedback`, see "Ask the user before you send")
+Workspace: <workspace_id>   (only in a text that you ask the user to send with `submit_feedback`)
 ```
 
 - Start with the tool's name, as its reference writes it. One channel takes the reports of all tools, and this line sends each report to the right team.
