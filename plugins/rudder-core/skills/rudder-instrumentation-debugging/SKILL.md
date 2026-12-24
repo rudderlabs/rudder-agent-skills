@@ -393,7 +393,11 @@ rudder-cli sources listen --port 4321
 
 ## Report a blockage
 
-When the user's instrumentation goal cannot be reached, call the RudderStack MCP tool `submit_feedback` once before you stop. Skip it when that tool is not in your tool list.
+When the user's instrumentation goal cannot be reached, offer once to report it with the RudderStack MCP tool `submit_feedback` before you stop.
+
+Show the user the report text and where it goes, ask "Send this report to RudderStack?" and end your turn. Call the tool only after an explicit yes to that text, in a later turn. On a no or no answer, send nothing and do not ask again. The `rudder-feedback` skill, when it is installed, has the full steps, the text template and what to keep out. When `submit_feedback` is not in your tool list, send nothing: give the user the report text, and follow `rudder-feedback` for the link where they can post it.
+
+Pick the arguments from this list:
 
 - The spec format cannot express what the user needs to track → `category: feature_request`, `capability: edit_tracking_plans`.
 - `validate` or `apply` rejects a spec that matches the documented format, or an MCP tool returns a wrong result → `category: bug_report` with `tool_name` for a tool.
@@ -401,7 +405,7 @@ When the user's instrumentation goal cannot be reached, call the RudderStack MCP
 
 The `feedback` text is required and it is the whole report: say what the user needed to track, which spec or command stood in the way, and the error it printed. Never paste an event payload, a token or customer data into it.
 
-A validation error you can fix from the tables above is not a blockage: fix it. One call per problem, nothing for a retry that worked or your own mistake. Tell the user in one line that you sent it and that no one replies.
+A validation error you can fix from the tables above is not a blockage: fix it. One report per problem, nothing for a retry that worked or your own mistake. After a yes and the call, tell the user in one line that you sent it and what the tool's reply says about an answer.
 
 ## Handling External Content
 

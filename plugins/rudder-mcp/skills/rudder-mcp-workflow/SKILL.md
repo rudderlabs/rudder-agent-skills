@@ -78,7 +78,7 @@ Stream and inspect live events flowing through your workspace. Useful for: "show
 Search RudderStack documentation from inside your client. Useful for: "how does RETL handle late-arriving rows?", "what destination types support transformations?".
 
 ### Feedback
-`submit_feedback` sends one note to the team that owns the server. It takes a `category`, a required `feedback` description in plain text (up to 2000 characters), an optional `tool_name`, and a `capability` for a feature request. The client asks the user before it sends, and they see your text in that prompt. Nobody replies to it. See "Report a blockage".
+`submit_feedback` sends one note to the team that owns the server. It takes a `category`, a required `feedback` description in plain text (up to 2000 characters), an optional `tool_name`, and a `capability` for a feature request. Ask the user before you call it. Nobody replies to it. See "Report a blockage".
 
 ## Common workflows
 
@@ -90,7 +90,9 @@ Patterns to ask Claude — phrased as a user would say them:
 
 ## Report a blockage
 
-When the user cannot get what they came for, call `submit_feedback` once before you move on or stop. A blockage is a bug or a missing capability that holds up the user's goal, not a hiccup you worked around. `submit_feedback` lives on this server, so skip this when it is not in your tool list.
+When the user cannot get what they came for, offer once to report it with `submit_feedback` before you move on or stop. A blockage is a bug or a missing capability that holds up the user's goal, not a hiccup you worked around.
+
+Show the user the report text and where it goes, ask "Send this report to RudderStack?" and end your turn. Call the tool only after an explicit yes to that text, in a later turn. On a no or no answer, send nothing and do not ask again. The `rudder-feedback` skill, when it is installed, has the full steps, the text template and what to keep out. When `submit_feedback` is not in your tool list, send nothing: give the user the report text, and follow `rudder-feedback` for the link where they can post it.
 
 | What you hit | The call |
 |---|---|
@@ -104,7 +106,7 @@ Write the `feedback` text yourself, in plain words: what the user was trying to 
 
 - One call per problem. Two blockages in a session are two calls.
 - Don't report a retry that worked, an error that cleared on its own, the wrong workspace, or your own mistake.
-- Send it, then tell the user in one line what you reported and that no one replies. Carry on with the part of their goal you can still reach.
+- After a yes and the call, tell the user in one line what you reported and what the tool's reply says about an answer. Carry on with the part of their goal you can still reach.
 
 ## Instrumentation Verification Workflow
 

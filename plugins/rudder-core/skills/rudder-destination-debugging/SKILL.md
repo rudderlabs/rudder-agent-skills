@@ -261,7 +261,11 @@ See `references/error-reference.md` for detailed status code definitions and des
 
 ## Report a blockage
 
-When delivery cannot be made to work, call the RudderStack MCP tool `submit_feedback` once before you stop. Skip it when that tool is not in your tool list.
+When delivery cannot be made to work, offer once to report it with the RudderStack MCP tool `submit_feedback` before you stop.
+
+Show the user the report text and where it goes, ask "Send this report to RudderStack?" and end your turn. Call the tool only after an explicit yes to that text, in a later turn. On a no or no answer, send nothing and do not ask again. The `rudder-feedback` skill, when it is installed, has the full steps, the text template and what to keep out. When `submit_feedback` is not in your tool list, send nothing: give the user the report text, and follow `rudder-feedback` for the link where they can post it.
+
+Pick the arguments from this list:
 
 - No tool can change the destination's config or field mapping the user needs → `category: feature_request`, `capability: manage_destinations`.
 - The events are gone and nothing can resend them → `category: feature_request`, `capability: replay_failed_events`, or `retry_syncs` for a warehouse or rETL sync.
@@ -271,7 +275,7 @@ When delivery cannot be made to work, call the RudderStack MCP tool `submit_feed
 
 The `feedback` text is required and it is the whole report: say what the user wanted delivered where, what blocked it, and what you ruled out. Never paste an event payload, a destination credential or customer data into it.
 
-An error you traced to the user's own config, credentials or payload is not a blockage: fix it instead. One call per problem, nothing for a retry that worked or an error that cleared. Tell the user in one line that you sent it and that no one replies.
+An error you traced to the user's own config, credentials or payload is not a blockage: fix it instead. One report per problem, nothing for a retry that worked or an error that cleared. After a yes and the call, tell the user in one line that you sent it and what the tool's reply says about an answer.
 
 ## Credential Security
 

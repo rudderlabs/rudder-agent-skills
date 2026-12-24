@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`rudder-core` 0.0.21: `rudder-feedback`, one shared skill to report a blocked user
+  (DEX-1351).** It covers the MCP server, rudder-cli, the Terraform provider, Profiles, the
+  AI events SDKs and the skills themselves, with one reference file for each. The agent
+  shows the user the exact report and calls the MCP tool `submit_feedback` only after an
+  explicit yes, each time. Without the MCP server it sends nothing: it prints the report
+  and the link for a public issue on the tool's repository, which the user opens.
+- **`rudder-core` 0.0.21, `rudder-mcp` 0.0.7: three skills now ask before they report.**
+  `rudder-mcp-workflow`, `rudder-destination-debugging` and
+  `rudder-instrumentation-debugging` sent a `submit_feedback` report without a question.
+  They now follow the rule that `rudder-setup` has since DEX-1348. `rudder-setup` gains
+  the path for a session without the MCP server.
+
 - `scripts/validate-skill-yaml.py` and the `Skill YAML` workflow run every rudder/v1 YAML
   block in `plugins/` through `rudder-cli validate` (DEX-1320).
 - **Customer.io Audience in the rudder-cli skills (DEX-1334).** `rudder-reverse-etl` now
