@@ -1,21 +1,32 @@
-# RETL Audiences vs. Data Graph Capability Comparison
+# RETL Audiences vs. Data Graph vs. Lookout Capability Comparison
 
-Use this to frame the upgrade conversation with customers.
+Use this to frame the architecture choice and upgrade conversation with customers.
 
 ## Comparison table
 
-| Capability | RETL Audiences (today) | Data Graph (upgrade) |
-|------------|------------------------|----------------------|
-| **Entity sources** | Single table/model per audience | Multiple entities with relationships |
-| **Joins** | Manual SQL in model source | Declarative relationships in YAML |
-| **Events** | Not supported | First-class event models with timestamps |
-| **Time windows** | Manual SQL | Built-in recency and window filters |
-| **Cross-entity filters** | Requires custom model | "Customers whose Account is in tier X" |
-| **Relationship traversal** | Not supported | Navigate entity→entity and entity→event |
-| **Schema visibility** | Hidden in SQL | Visual entity map in Audience Builder |
-| **Maintenance** | Edit SQL per audience | Edit graph once, all audiences update |
-| **Version control** | Per-audience | Single YAML spec in git |
-| **Validation** | Runtime errors | CLI validation before deploy |
+| Capability | RETL Audiences (today) | Data Graph (upgrade) | Lookout (agentic marketer self-serve) |
+|------------|------------------------|----------------------|---------------------------------------|
+| **Primary user** | Data engineer writing SQL models | Data engineer modeling YAML + marketer clicking Audience Builder | Marketing, lifecycle, and growth teams asking in plain English |
+| **Entity sources** | Single table/model per audience | Multiple entities with relationships | Reads warehouse tables, views, and Unity Catalog Metric Views directly |
+| **Joins** | Manual SQL in model source | Declarative relationships in YAML | Agent infers joins from schema, Context Hub, and linked GitHub/dbt/LookML/Cube repos |
+| **Events** | Not supported | First-class event models with timestamps | Queries event and fact tables directly with natural-language intent |
+| **Time windows** | Manual SQL | Built-in recency and window filters | Described in plain language and tuned with AI Insights sliders |
+| **Cross-entity filters** | Requires custom model | "Customers whose Account is in tier X" | Plain-English multi-table filters with inspectable generated SQL |
+| **Relationship traversal** | Not supported | Navigate entity→entity and entity→event | Dynamic multi-table traversal grounded in Context Hub docs and notes |
+| **Schema visibility** | Hidden in SQL | Visual entity map in Audience Builder | Conversational discovery, Context Hub, and PII/PHI column masking |
+| **Maintenance** | Edit SQL per audience | Edit graph once, all audiences update | Refresh Context Hub docs automatically on GitHub default-branch pushes |
+| **Version control** | Per-audience | Single YAML spec in git | Reads versioned dbt/LookML/Cube repos and saves durable audiences and dashboards |
+| **Validation** | Runtime errors | CLI validation before deploy | Live warehouse sizing required before save plus human approval before activation |
+| **Activation sync mode** | Mirror, upsert, or full sync | Mirror only | Mirror mode across 10 GA ad and messaging destinations (uses `_RUDDERSTACK` sync schema) |
+
+## Decision rule: Data Graph vs. Lookout
+
+Route to the right RudderStack capability instead of forcing every request through Data Graph YAML or `mcp.rudderstack.com`:
+
+- **Choose Lookout (`rudder-lookout-setup` and `rudder-lookout-audiences`)** when the user wants marketing, lifecycle, growth, or demand-generation teams to answer warehouse questions in plain English, build live dashboards, or draft and activate audiences without filing SQL tickets or waiting on a pre-modeled Data Graph.
+- **Choose Data Graph (`rudder-data-graphs`)** when data engineering wants a strictly governed, Git-versioned YAML entity-relationship model validated in CI via `rudder-cli` to power the visual point-and-click Audience Builder.
+- **Choose a standard Reverse ETL connection** when a sync needs **upsert** mode. Data Graph audience syncs and Lookout activations use **mirror** mode only.
+- **Use both together** when a company wants a governed Data Graph for core lifecycle campaigns alongside Lookout for ad-hoc plain-English exploration, live dashboards, and rapid campaign segmentation on the same warehouse.
 
 ## Talking points by row
 

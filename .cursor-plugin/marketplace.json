@@ -106,6 +106,20 @@
       "category": "devtools",
       "keywords": ["rudderstack", "ai-events", "llm", "agents", "mcp", "instrumentation", "product-analytics"],
       "tags": ["rudderstack", "ai"]
+    },
+    {
+      "name": "rudder-lookout",
+      "source": "plugins/rudder-lookout",
+      "description": "Workflows for RudderStack Lookout: self-serve natural-language warehouse analytics, read-only warehouse roles, Context Hub, Lookout MCP, plain-English audiences, PII/PHI masking, and destination activation.",
+      "author": {
+        "name": "RudderStack"
+      },
+      "homepage": "https://www.rudderstack.com/docs/activate/lookout/",
+      "repository": "https://github.com/rudderlabs/rudder-agent-skills",
+      "license": "MIT",
+      "category": "devtools",
+      "keywords": ["rudderstack", "lookout", "audiences", "warehouse-analytics", "marketing-activation", "context-hub", "mcp", "ai-agent"],
+      "tags": ["rudderstack", "lookout", "audiences", "ai"]
     }
   ]
 }
