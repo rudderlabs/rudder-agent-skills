@@ -51,11 +51,12 @@ Monitor every sync from **Activations** in the sidebar. Runs report `Running...`
 
 Be explicit with engineering and security reviewers about two operational behaviors:
 
-- **Lookout activations always use mirror mode:** Every Lookout destination syncs in **mirror** mode. Newly matching users are added and users who leave the segment are removed on the next run (or set to `false` in Braze and Gainsight PX). Editing an audience definition updates the destination on the next scheduled or manual sync. If a use case requires **upsert** mode (append and update without deleting departed records, or cursor-based incremental syncs), configure a standard Reverse ETL connection in your RudderStack workspace instead of a Lookout activation.
+- **Lookout activations always use mirror mode:** Every Lookout destination syncs in **mirror** mode. Newly matching users are added and users who leave the segment are removed on the next run (or set to `false` in Braze and Gainsight PX). Editing an audience definition updates the destination on the next scheduled or manual sync. If a use case requires **upsert** mode (append and update without deleting departed records, or cursor-based incremental syncs), configure a standard Reverse ETL connection to a non-audience destination in your RudderStack workspace instead of a Lookout activation. Audience destinations support mirror mode only.
 - **Honest `_RUDDERSTACK` sync-state schema note:** While Lookout chat, dashboards, and audience sizing run strictly read-only queries against your analytics tables, activating an audience creates a Reverse ETL source in Lookout's managed RudderStack workspace using the same warehouse identity. Reverse ETL writes sync state, diff snapshots (`SNAPSHOT_*`), processed rows (`SYNC_DATA_*`), and failure keys (`FAILED_KEYS_*`, `REJ_*`) into a dedicated schema in your warehouse:
   - Snowflake: `_RUDDERSTACK`
   - BigQuery: `rudderstack_` (in the same BigQuery location as source tables)
   - Databricks, Redshift, and PostgreSQL: `_rudderstack`
+  - ClickHouse: activating audiences is in Private Beta; RudderStack Customer Success enables it for a workspace.
   Do not rename this schema. Scope write privileges strictly to that sync-state schema and keep all customer analytics schemas read-only.
 
 ## Sensitive data (PII and PHI column masking)

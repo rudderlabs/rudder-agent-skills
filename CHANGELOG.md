@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warehouse roles, the Context Hub and Lookout MCP. `rudder-lookout-audiences` covers
   plain-English audiences, activation, sensitive data and roles. The `rudder-data-graphs`
   capability comparison gains a Lookout column and a rule for choosing between Lookout,
-  Data Graph and a standard Reverse ETL connection.
+  Data Graph and a standard Reverse ETL connection. The `rudderstack-skills` umbrella
+  installs it too.
 - `scripts/validate-skill-yaml.py` and the `Skill YAML` workflow run every rudder/v1 YAML
   block in `plugins/` through `rudder-cli validate` (DEX-1320).
 - **Customer.io Audience in the rudder-cli skills (DEX-1334).** `rudder-reverse-etl` now

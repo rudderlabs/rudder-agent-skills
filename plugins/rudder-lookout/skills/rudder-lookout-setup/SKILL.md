@@ -42,12 +42,12 @@ Choose the right onboarding path:
 
 ## Step 2: Provision a least-privilege read-only warehouse role
 
-Lookout supports six warehouses: **Snowflake**, **BigQuery**, **Databricks**, **Redshift**, **PostgreSQL**, and **ClickHouse**.
+Lookout supports six warehouses: **Snowflake**, **BigQuery**, **Databricks**, **Redshift**, **PostgreSQL**, and **ClickHouse**. Activating audiences from ClickHouse is in Private Beta; RudderStack Customer Success enables it for a workspace.
 
 Follow these rules for every warehouse connection:
 
 - Provision a **dedicated service identity** with strictly **read-only (`SELECT`)** grants scoped only to the analytics databases, schemas, and tables marketing needs. Never reuse personal credentials or admin roles.
-- For copy-paste SQL and IAM policies for Snowflake, BigQuery, and Databricks Unity Catalog, see `references/warehouse-roles.md`.
+- For copy-paste SQL and IAM policies for Snowflake, BigQuery, and Databricks Unity Catalog, see `references/warehouse-roles.md`. For Redshift, PostgreSQL, and ClickHouse, follow https://www.rudderstack.com/docs/activate/lookout/integrations/warehouses/.
 - Isolate compute onto a dedicated warehouse or SQL warehouse with aggressive auto-suspend (5 minutes or less) so bursty chat traffic does not contend with production ETL jobs.
 - Keep in mind that Lookout chat and dashboards are strictly read-only, while activating an audience via Reverse ETL writes sync state into a dedicated sync-state schema (`_RUDDERSTACK` in Snowflake, `rudderstack_` in BigQuery, `_rudderstack` in Databricks, Redshift, and PostgreSQL). Grant write permissions only to that sync-state schema when the team enables activations.
 

@@ -1,6 +1,6 @@
 # Least-privilege warehouse roles for RudderStack Lookout
 
-Use these minimal SQL and IAM templates to provision dedicated service identities for Lookout. Start with the strictly read-only section for chat, dashboards, and audience sizing. Add the optional sync-state section only when activating audiences to downstream destinations through Reverse ETL.
+Use these minimal SQL and IAM templates to provision dedicated service identities for Lookout. These statements create users, roles, and grants. Show the SQL to the user and wait for a clear yes before running any of it, even when a warehouse connection is available. Start with the strictly read-only section for chat, dashboards, and audience sizing. Add the optional sync-state section only when activating audiences to downstream destinations through Reverse ETL.
 
 Before testing any connection behind a firewall or IP allowlist, allow the Lookout IP addresses (current list: https://www.rudderstack.com/docs/activate/lookout/integrations/warehouses/#allow-lookout-to-reach-your-warehouse):
 
@@ -85,7 +85,7 @@ ON SCHEMA `<PROJECT_ID>.rudderstack_`
 TO 'serviceAccount:lookout-readonly@<PROJECT_ID>.iam.gserviceaccount.com';
 ```
 
-Verify that the custom IAM role or bound roles on `<PROJECT_ID>` include `bigquery.jobs.create`, `bigquery.jobs.list`, `bigquery.datasets.get`, `bigquery.tables.get`, `bigquery.tables.getData`, and `bigquery.tables.list`, while restricting `bigquery.tables.create`, `bigquery.tables.update`, `bigquery.tables.updateData`, and `bigquery.tables.delete` to the `rudderstack_` dataset.
+Verify the grants at the right level. On the project `<PROJECT_ID>`, the service account needs only the job permissions: `bigquery.jobs.create` and `bigquery.jobs.list`. On `<ANALYTICS_DATASET>` only, it needs the read permissions: `bigquery.datasets.get`, `bigquery.tables.get`, `bigquery.tables.getData`, and `bigquery.tables.list`. Do not grant the read permissions on the project, because that opens every dataset to Lookout. Keep `bigquery.tables.create`, `bigquery.tables.update`, `bigquery.tables.updateData`, and `bigquery.tables.delete` to the `rudderstack_` dataset.
 
 ---
 

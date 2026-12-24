@@ -5,14 +5,14 @@
     "email": "no-reply@rudderstack.com"
   },
   "metadata": {
-    "description": "Skills for working with RudderStack via CLI, MCP server, Terraform, Profiles, and AI events workflows.",
+    "description": "Skills for working with RudderStack via CLI, MCP server, Terraform, Profiles, AI events, and Lookout workflows.",
     "version": "0.0.7"
   },
   "plugins": [
     {
       "name": "rudderstack-skills",
       "source": "plugins/rudderstack-skills",
-      "description": "Installs every RudderStack skill plugin in one step: core knowledge, CLI, MCP, Terraform, Profiles and AI events.",
+      "description": "Installs every RudderStack skill plugin in one step: core knowledge, CLI, MCP, Terraform, Profiles, AI events and Lookout.",
       "author": {
         "name": "RudderStack"
       },

@@ -17,7 +17,7 @@ Use this to frame the architecture choice and upgrade conversation with customer
 | **Maintenance** | Edit SQL per audience | Edit graph once, all audiences update | Refresh Context Hub docs automatically on GitHub default-branch pushes |
 | **Version control** | Per-audience | Single YAML spec in git | Reads versioned dbt/LookML/Cube repos and saves durable audiences and dashboards |
 | **Validation** | Runtime errors | CLI validation before deploy | Live warehouse sizing required before save plus human approval before activation |
-| **Activation sync mode** | Mirror, upsert, or full sync | Mirror only | Mirror mode across 10 GA ad and messaging destinations (uses `_RUDDERSTACK` sync schema) |
+| **Activation sync mode** | Mirror only for audience destinations | Mirror only | Mirror mode across 10 GA ad and messaging destinations (writes sync state to `_RUDDERSTACK` on Snowflake, `rudderstack_` on BigQuery, `_rudderstack` on Databricks, Redshift, and PostgreSQL) |
 
 ## Decision rule: Data Graph vs. Lookout
 
@@ -25,7 +25,7 @@ Route to the right RudderStack capability instead of forcing every request throu
 
 - **Choose Lookout (`rudder-lookout-setup` and `rudder-lookout-audiences`)** when the user wants marketing, lifecycle, growth, or demand-generation teams to answer warehouse questions in plain English, build live dashboards, or draft and activate audiences without filing SQL tickets or waiting on a pre-modeled Data Graph.
 - **Choose Data Graph (`rudder-data-graphs`)** when data engineering wants a strictly governed, Git-versioned YAML entity-relationship model validated in CI via `rudder-cli` to power the visual point-and-click Audience Builder.
-- **Choose a standard Reverse ETL connection** when a sync needs **upsert** mode. Data Graph audience syncs and Lookout activations use **mirror** mode only.
+- **Choose a standard Reverse ETL connection to a non-audience destination** when a sync needs **upsert** mode. Audience destinations (such as Braze Audience) support **mirror** mode only, whether the audience comes from Reverse ETL, Data Graph, or Lookout.
 - **Use both together** when a company wants a governed Data Graph for core lifecycle campaigns alongside Lookout for ad-hoc plain-English exploration, live dashboards, and rapid campaign segmentation on the same warehouse.
 
 ## Talking points by row
