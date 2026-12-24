@@ -46,6 +46,7 @@ Lookout supports six warehouses: **Snowflake**, **BigQuery**, **Databricks**, **
 
 Follow these rules for every warehouse connection:
 
+- **Ask before changing access.** Creating or changing a user, service account, role, or grant needs a clear yes from the user first. Show the exact SQL, command, or console steps and wait, even when a warehouse or cloud connection is available. This holds for every warehouse, including the ones set up from the docs.
 - Provision a **dedicated service identity** with strictly **read-only (`SELECT`)** grants scoped only to the analytics databases, schemas, and tables marketing needs. Never reuse personal credentials or admin roles.
 - For copy-paste SQL and IAM policies for Snowflake, BigQuery, and Databricks Unity Catalog, see `references/warehouse-roles.md`. For Redshift, PostgreSQL, and ClickHouse, follow https://www.rudderstack.com/docs/activate/lookout/integrations/warehouses/.
 - Isolate compute onto a dedicated warehouse or SQL warehouse with aggressive auto-suspend (5 minutes or less) so bursty chat traffic does not contend with production ETL jobs.
@@ -77,6 +78,7 @@ Lookout exposes a curated MCP server for approved external assistants such as Cl
 - **Authentication:** Supports **OAuth 2.1** (PKCE, dynamic client registration, consent screen) and revocable named programmatic tokens. Lookout re-checks the token owner's RudderStack access on every call and refuses suspended or removed users immediately.
 - **Tools:** Warehouse reads (list warehouses, list tables, describe table, run query), dashboard reads (list, get, run panel) and `save_dashboard`, audience reads plus `tweak_audience` and `save_audience` (only when audience tools are on for the workspace), Context Hub reads and changes, `ask_lookout`, and `submit_feedback`. Lookout MCP has no activation tools: to activate an audience from an agent, use the activation tools in RudderStack MCP.
 - **Permissions:** A client or token reads only what the person can view. When connecting a client or creating a token, a member chooses **Read only** or **Read and write**, and an organization admin or workspace admin chooses the permissions one by one. For read-only Claude or ChatGPT workflows, choose **Read only**.
+- **With masking on:** When sensitive data masking is on, only organization admins and workspace admins can use the tools that run SQL (`query_warehouse`, `list_tables`, `describe_table`, `get_dashboard`, and `query_dashboard_panel`). A member's client can still use `ask_lookout`, which masks its answers.
 
 ## Credential security
 
